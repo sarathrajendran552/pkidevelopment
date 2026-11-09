@@ -1,0 +1,1587 @@
+P:5503; T:0x140027374019968 16:10:06.879 [pkcs15-init] ctx.c:1007:sc_context_create: ===================================
+P:5503; T:0x140027374019968 16:10:06.880 [pkcs15-init] ctx.c:1008:sc_context_create: OpenSC version: 0.27.1
+P:5503; T:0x140027374019968 16:10:06.880 [pkcs15-init] ctx.c:1009:sc_context_create: Configured for pkcs15-init (/usr/bin/pkcs15-init)
+P:5503; T:0x140027374019968 16:10:06.881 [pkcs15-init] reader-pcsc.c:908:pcsc_init: PC/SC options: connect_exclusive=0 disconnect_action=0 transaction_end_action=0 reconnect_action=0 enable_pinpad=1 enable_pace=1
+P:5503; T:0x140027374019968 16:10:06.882 [pkcs15-init] reader-pcsc.c:1415:pcsc_detect_readers: called
+P:5503; T:0x140027374019968 16:10:06.882 [pkcs15-init] reader-pcsc.c:1428:pcsc_detect_readers: Probing PC/SC readers
+P:5503; T:0x140027374019968 16:10:06.882 [pkcs15-init] reader-pcsc.c:1481:pcsc_detect_readers: Establish PC/SC context
+P:5503; T:0x140027374019968 16:10:06.900 [pkcs15-init] reader-pcsc.c:1364:pcsc_add_reader: Adding new PC/SC reader 'FT ePass2003Auto 00 00'
+P:5503; T:0x140027374019968 16:10:06.900 [pkcs15-init] reader-pcsc.c:373:refresh_attributes: FT ePass2003Auto 00 00 check
+P:5503; T:0x140027374019968 16:10:06.901 [pkcs15-init] reader-pcsc.c:439:refresh_attributes: current  state: 0x00000022
+P:5503; T:0x140027374019968 16:10:06.901 [pkcs15-init] reader-pcsc.c:440:refresh_attributes: previous state: 0x00000000
+P:5503; T:0x140027374019968 16:10:06.901 [pkcs15-init] reader-pcsc.c:493:refresh_attributes: card present, changed
+P:5503; T:0x140027374019968 16:10:06.924 [pkcs15-init] reader-pcsc.c:1582:pcsc_detect_readers: FT ePass2003Auto 00 00:SCardConnect(SHARED): 0x00000000
+P:5503; T:0x140027374019968 16:10:06.924 [pkcs15-init] reader-pcsc.c:1163:detect_reader_features: called
+P:5503; T:0x140027374019968 16:10:06.924 [pkcs15-init] reader-pcsc.c:1165:detect_reader_features: Requesting reader features ... 
+P:5503; T:0x140027374019968 16:10:06.924 [pkcs15-init] reader-pcsc.c:1183:detect_reader_features: Reader feature 12 found
+P:5503; T:0x140027374019968 16:10:06.925 [pkcs15-init] reader-pcsc.c:1104:part10_detect_max_data: get dwMaxAPDUDataSize property returned 65536
+P:5503; T:0x140027374019968 16:10:06.925 [pkcs15-init] reader-pcsc.c:1143:part10_get_vendor_product: id_vendor=096e id_product=080a
+P:5503; T:0x140027374019968 16:10:06.925 [pkcs15-init] reader-pcsc.c:1310:detect_reader_features: Reader supports sending 65536 bytes of data
+P:5503; T:0x140027374019968 16:10:06.925 [pkcs15-init] reader-pcsc.c:1323:detect_reader_features: Reader supports receiving 65536 bytes of data
+P:5503; T:0x140027374019968 16:10:06.925 [pkcs15-init] reader-pcsc.c:1597:pcsc_detect_readers: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:06.927 [pkcs15-init] sc.c:339:sc_detect_card_presence: called
+P:5503; T:0x140027374019968 16:10:06.927 [pkcs15-init] reader-pcsc.c:503:pcsc_detect_card_presence: called
+P:5503; T:0x140027374019968 16:10:06.927 [pkcs15-init] reader-pcsc.c:373:refresh_attributes: FT ePass2003Auto 00 00 check
+P:5503; T:0x140027374019968 16:10:06.928 [pkcs15-init] reader-pcsc.c:412:refresh_attributes: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:06.928 [pkcs15-init] reader-pcsc.c:511:pcsc_detect_card_presence: returning with: 1
+P:5503; T:0x140027374019968 16:10:06.928 [pkcs15-init] sc.c:350:sc_detect_card_presence: returning with: 1
+Using reader with a card: FT ePass2003Auto 00 00
+P:5503; T:0x140027374019968 16:10:06.928 [pkcs15-init] sc.c:339:sc_detect_card_presence: called
+P:5503; T:0x140027374019968 16:10:06.928 [pkcs15-init] reader-pcsc.c:503:pcsc_detect_card_presence: called
+P:5503; T:0x140027374019968 16:10:06.928 [pkcs15-init] reader-pcsc.c:373:refresh_attributes: FT ePass2003Auto 00 00 check
+P:5503; T:0x140027374019968 16:10:06.930 [pkcs15-init] reader-pcsc.c:412:refresh_attributes: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:06.930 [pkcs15-init] reader-pcsc.c:511:pcsc_detect_card_presence: returning with: 1
+P:5503; T:0x140027374019968 16:10:06.930 [pkcs15-init] sc.c:350:sc_detect_card_presence: returning with: 1
+Connecting to card in reader FT ePass2003Auto 00 00...
+P:5503; T:0x140027374019968 16:10:06.930 [pkcs15-init] card.c:250:sc_connect_card: called
+P:5503; T:0x140027374019968 16:10:06.930 [pkcs15-init] reader-pcsc.c:642:pcsc_connect: called
+P:5503; T:0x140027374019968 16:10:06.930 [pkcs15-init] reader-pcsc.c:373:refresh_attributes: FT ePass2003Auto 00 00 check
+P:5503; T:0x140027374019968 16:10:06.931 [pkcs15-init] reader-pcsc.c:412:refresh_attributes: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:06.947 [pkcs15-init] reader-pcsc.c:666:pcsc_connect: Initial protocol: T=1
+P:5503; T:0x140027374019968 16:10:06.948 [pkcs15-init] card.c:275:sc_connect_card: matching configured ATRs
+P:5503; T:0x140027374019968 16:10:06.948 [pkcs15-init] card.c:319:sc_connect_card: matching built-in ATRs
+P:5503; T:0x140027374019968 16:10:06.948 [pkcs15-init] card.c:337:sc_connect_card: trying driver 'skeid'
+P:5503; T:0x140027374019968 16:10:06.948 [pkcs15-init] card.c:337:sc_connect_card: trying driver 'dtrust'
+P:5503; T:0x140027374019968 16:10:06.948 [pkcs15-init] card.c:337:sc_connect_card: trying driver 'cardos'
+P:5503; T:0x140027374019968 16:10:06.948 [pkcs15-init] card.c:337:sc_connect_card: trying driver 'gemsafeV1'
+P:5503; T:0x140027374019968 16:10:06.948 [pkcs15-init] card.c:337:sc_connect_card: trying driver 'starcos'
+P:5503; T:0x140027374019968 16:10:06.948 [pkcs15-init] card.c:337:sc_connect_card: trying driver 'tcos'
+P:5503; T:0x140027374019968 16:10:06.948 [pkcs15-init] card.c:337:sc_connect_card: trying driver 'oberthur'
+P:5503; T:0x140027374019968 16:10:06.948 [pkcs15-init] card.c:337:sc_connect_card: trying driver 'authentic'
+P:5503; T:0x140027374019968 16:10:06.948 [pkcs15-init] card-authentic.c:393:authentic_match_card: 
+try to match card with ATR (23 bytes):
+3B 9F 95 81 31 FE 9F 00 66 46 53 05 10 04 31 71 ;...1...fFS...1q
+DF 00 00 03 90 00 B5                            .......
+
+P:5503; T:0x140027374019968 16:10:06.948 [pkcs15-init] card-authentic.c:396:authentic_match_card: card not matched
+P:5503; T:0x140027374019968 16:10:06.948 [pkcs15-init] card.c:337:sc_connect_card: trying driver 'iasecc'
+P:5503; T:0x140027374019968 16:10:06.948 [pkcs15-init] card-iasecc.c:359:iasecc_match_card: card not matched
+P:5503; T:0x140027374019968 16:10:06.948 [pkcs15-init] card.c:337:sc_connect_card: trying driver 'belpic'
+P:5503; T:0x140027374019968 16:10:06.948 [pkcs15-init] card.c:337:sc_connect_card: trying driver 'entersafe'
+P:5503; T:0x140027374019968 16:10:06.948 [pkcs15-init] card-entersafe.c:137:entersafe_match_card: called
+P:5503; T:0x140027374019968 16:10:06.948 [pkcs15-init] card.c:337:sc_connect_card: trying driver 'epass2003'
+P:5503; T:0x140027374019968 16:10:06.948 [pkcs15-init] card-epass2003.c:1679:epass2003_match_card: called
+P:5503; T:0x140027374019968 16:10:06.948 [pkcs15-init] card.c:351:sc_connect_card: matched: epass2003
+P:5503; T:0x140027374019968 16:10:06.948 [pkcs15-init] card-epass2003.c:1698:epass2003_init: called
+P:5503; T:0x140027374019968 16:10:06.948 [pkcs15-init] card-epass2003.c:1650:get_data: called
+P:5503; T:0x140027374019968 16:10:06.948 [pkcs15-init] apdu.c:550:sc_transmit_apdu: called
+P:5503; T:0x140027374019968 16:10:06.948 [pkcs15-init] card.c:466:sc_lock: called
+P:5503; T:0x140027374019968 16:10:06.948 [pkcs15-init] reader-pcsc.c:717:pcsc_lock: called
+P:5503; T:0x140027374019968 16:10:06.949 [pkcs15-init] card.c:505:sc_lock: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:06.949 [pkcs15-init] apdu.c:515:sc_transmit: called
+P:5503; T:0x140027374019968 16:10:06.949 [pkcs15-init] apdu.c:363:sc_single_transmit: called
+P:5503; T:0x140027374019968 16:10:06.949 [pkcs15-init] apdu.c:367:sc_single_transmit: CLA:0, INS:CA, P1:1, P2:86, data(0) (nil)
+P:5503; T:0x140027374019968 16:10:06.949 [pkcs15-init] reader-pcsc.c:336:pcsc_transmit: reader 'FT ePass2003Auto 00 00'
+P:5503; T:0x140027374019968 16:10:06.949 [pkcs15-init] reader-pcsc.c:337:pcsc_transmit: 
+Outgoing APDU (5 bytes):
+00 CA 01 86 00 .....
+
+P:5503; T:0x140027374019968 16:10:06.949 [pkcs15-init] reader-pcsc.c:249:pcsc_internal_transmit: called
+P:5503; T:0x140027374019968 16:10:06.950 [pkcs15-init] reader-pcsc.c:346:pcsc_transmit: 
+Incoming APDU (34 bytes):
+80 01 01 81 02 01 D5 82 01 03 83 02 00 00 84 01 ................
+01 85 0A 00 8A 2A 26 02 24 80 16 80 1C 86 01 00 .....*&.$.......
+90 00                                           ..
+
+P:5503; T:0x140027374019968 16:10:06.950 [pkcs15-init] apdu.c:382:sc_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:06.950 [pkcs15-init] apdu.c:539:sc_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:06.950 [pkcs15-init] card.c:515:sc_unlock: called
+P:5503; T:0x140027374019968 16:10:06.950 [pkcs15-init] reader-pcsc.c:759:pcsc_unlock: called
+P:5503; T:0x140027374019968 16:10:06.950 [pkcs15-init] card-epass2003.c:257:epass2003_check_sw: (null)
+P:5503; T:0x140027374019968 16:10:06.950 [pkcs15-init] card-epass2003.c:907:mutual_auth: called
+P:5503; T:0x140027374019968 16:10:06.950 [pkcs15-init] card-epass2003.c:696:gen_init_key: called
+P:5503; T:0x140027374019968 16:10:06.952 [pkcs15-init] card-epass2003.c:1627:epass2003_transmit_apdu: called
+P:5503; T:0x140027374019968 16:10:06.952 [pkcs15-init] apdu.c:550:sc_transmit_apdu: called
+P:5503; T:0x140027374019968 16:10:06.952 [pkcs15-init] card.c:466:sc_lock: called
+P:5503; T:0x140027374019968 16:10:06.952 [pkcs15-init] reader-pcsc.c:717:pcsc_lock: called
+P:5503; T:0x140027374019968 16:10:06.952 [pkcs15-init] card.c:505:sc_lock: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:06.952 [pkcs15-init] apdu.c:515:sc_transmit: called
+P:5503; T:0x140027374019968 16:10:06.952 [pkcs15-init] apdu.c:363:sc_single_transmit: called
+P:5503; T:0x140027374019968 16:10:06.952 [pkcs15-init] apdu.c:367:sc_single_transmit: CLA:80, INS:50, P1:0, P2:0, data(8) 0x7f5aa9e2de80
+P:5503; T:0x140027374019968 16:10:06.952 [pkcs15-init] reader-pcsc.c:336:pcsc_transmit: reader 'FT ePass2003Auto 00 00'
+P:5503; T:0x140027374019968 16:10:06.952 [pkcs15-init] reader-pcsc.c:337:pcsc_transmit: 
+Outgoing APDU (14 bytes):
+80 50 00 00 08 7F 12 3E C2 08 2F CA 0D 1C .P.....>../...
+
+P:5503; T:0x140027374019968 16:10:06.952 [pkcs15-init] reader-pcsc.c:249:pcsc_internal_transmit: called
+P:5503; T:0x140027374019968 16:10:06.958 [pkcs15-init] reader-pcsc.c:346:pcsc_transmit: 
+Incoming APDU (30 bytes):
+06 05 04 03 02 01 80 16 80 1C FF 01 FB 61 D4 B5 .............a..
+CD AC 87 60 58 7D AF 63 BB 84 62 53 90 00       ...`X}.c..bS..
+
+P:5503; T:0x140027374019968 16:10:06.958 [pkcs15-init] apdu.c:382:sc_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:06.959 [pkcs15-init] apdu.c:539:sc_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:06.959 [pkcs15-init] card.c:515:sc_unlock: called
+P:5503; T:0x140027374019968 16:10:06.959 [pkcs15-init] reader-pcsc.c:759:pcsc_unlock: called
+P:5503; T:0x140027374019968 16:10:06.959 [pkcs15-init] card-epass2003.c:257:epass2003_check_sw: (null)
+P:5503; T:0x140027374019968 16:10:06.960 [pkcs15-init] card-epass2003.c:789:gen_init_key: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:06.960 [pkcs15-init] card-epass2003.c:813:verify_init_key: called
+P:5503; T:0x140027374019968 16:10:06.960 [pkcs15-init] card-epass2003.c:1627:epass2003_transmit_apdu: called
+P:5503; T:0x140027374019968 16:10:06.960 [pkcs15-init] apdu.c:550:sc_transmit_apdu: called
+P:5503; T:0x140027374019968 16:10:06.960 [pkcs15-init] card.c:466:sc_lock: called
+P:5503; T:0x140027374019968 16:10:06.960 [pkcs15-init] reader-pcsc.c:717:pcsc_lock: called
+P:5503; T:0x140027374019968 16:10:06.960 [pkcs15-init] card.c:505:sc_lock: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:06.960 [pkcs15-init] apdu.c:515:sc_transmit: called
+P:5503; T:0x140027374019968 16:10:06.960 [pkcs15-init] apdu.c:363:sc_single_transmit: called
+P:5503; T:0x140027374019968 16:10:06.960 [pkcs15-init] apdu.c:367:sc_single_transmit: CLA:84, INS:82, P1:3, P2:0, data(16) 0x7ffc02f02b60
+P:5503; T:0x140027374019968 16:10:06.960 [pkcs15-init] reader-pcsc.c:336:pcsc_transmit: reader 'FT ePass2003Auto 00 00'
+P:5503; T:0x140027374019968 16:10:06.961 [pkcs15-init] reader-pcsc.c:337:pcsc_transmit: 
+Outgoing APDU (21 bytes):
+84 82 03 00 10 53 B8 A3 39 10 0E F7 A7 15 20 05 .....S..9..... .
+03 78 22 B0 E6                                  .x"..
+
+P:5503; T:0x140027374019968 16:10:06.961 [pkcs15-init] reader-pcsc.c:249:pcsc_internal_transmit: called
+P:5503; T:0x140027374019968 16:10:06.965 [pkcs15-init] reader-pcsc.c:346:pcsc_transmit: 
+Incoming APDU (2 bytes):
+90 00 ..
+
+P:5503; T:0x140027374019968 16:10:06.965 [pkcs15-init] apdu.c:382:sc_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:06.965 [pkcs15-init] apdu.c:539:sc_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:06.965 [pkcs15-init] card.c:515:sc_unlock: called
+P:5503; T:0x140027374019968 16:10:06.965 [pkcs15-init] reader-pcsc.c:759:pcsc_unlock: called
+P:5503; T:0x140027374019968 16:10:06.965 [pkcs15-init] card-epass2003.c:257:epass2003_check_sw: (null)
+P:5503; T:0x140027374019968 16:10:06.965 [pkcs15-init] card-epass2003.c:920:mutual_auth: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:06.965 [pkcs15-init] card-epass2003.c:1761:epass2003_init: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:06.966 [pkcs15-init] card.c:378:sc_connect_card: card info name:'epass2003', type:19003, flags:0x0, max_send/recv_size:232/216
+P:5503; T:0x140027374019968 16:10:06.966 [pkcs15-init] card.c:1634:sc_card_sm_check: called
+P:5503; T:0x140027374019968 16:10:06.966 [pkcs15-init] card.c:1639:sc_card_sm_check: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:06.966 [pkcs15-init] card.c:393:sc_connect_card: returning with: 0 (Success)
+Using card driver epass2003.
+P:5503; T:0x140027374019968 16:10:06.966 [pkcs15-init] pkcs15-lib.c:315:sc_pkcs15init_bind: called
+P:5503; T:0x140027374019968 16:10:06.966 [pkcs15-init] card.c:1105:sc_card_ctl: called with cmd=4
+P:5503; T:0x140027374019968 16:10:06.966 [pkcs15-init] card-epass2003.c:3018:epass2003_card_ctl: called
+P:5503; T:0x140027374019968 16:10:06.966 [pkcs15-init] card-epass2003.c:3020:epass2003_card_ctl: cmd is 4
+P:5503; T:0x140027374019968 16:10:06.966 [pkcs15-init] card.c:1112:sc_card_ctl: card_ctl(4) not supported
+P:5503; T:0x140027374019968 16:10:06.966 [pkcs15-init] card.c:836:sc_select_file: called; type=2, path=3f0050154946
+P:5503; T:0x140027374019968 16:10:06.966 [pkcs15-init] card-epass2003.c:2013:epass2003_select_file: called
+P:5503; T:0x140027374019968 16:10:06.966 [pkcs15-init] apdu.c:550:sc_transmit_apdu: called
+P:5503; T:0x140027374019968 16:10:06.966 [pkcs15-init] card.c:466:sc_lock: called
+P:5503; T:0x140027374019968 16:10:06.966 [pkcs15-init] reader-pcsc.c:717:pcsc_lock: called
+P:5503; T:0x140027374019968 16:10:06.966 [pkcs15-init] card.c:505:sc_lock: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:06.966 [pkcs15-init] apdu.c:515:sc_transmit: called
+P:5503; T:0x140027374019968 16:10:06.966 [pkcs15-init] apdu.c:363:sc_single_transmit: called
+P:5503; T:0x140027374019968 16:10:06.966 [pkcs15-init] apdu.c:367:sc_single_transmit: CLA:0, INS:A4, P1:0, P2:0, data(2) 0x7ffc02f02240
+P:5503; T:0x140027374019968 16:10:06.966 [pkcs15-init] sm.c:133:sc_sm_single_transmit: called
+P:5503; T:0x140027374019968 16:10:06.966 [pkcs15-init] sm.c:134:sc_sm_single_transmit: SM_MODE:200
+P:5503; T:0x140027374019968 16:10:06.966 [pkcs15-init] card-epass2003.c:1578:epass2003_sm_get_wrapped_apdu: called
+P:5503; T:0x140027374019968 16:10:06.966 [pkcs15-init] card-epass2003.c:1288:epass2003_sm_wrap_apdu: called
+P:5503; T:0x140027374019968 16:10:06.966 [pkcs15-init] card-epass2003.c:1618:epass2003_sm_get_wrapped_apdu: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:06.966 [pkcs15-init] apdu.c:550:sc_transmit_apdu: called
+P:5503; T:0x140027374019968 16:10:06.966 [pkcs15-init] card.c:466:sc_lock: called
+P:5503; T:0x140027374019968 16:10:06.967 [pkcs15-init] card.c:505:sc_lock: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:06.967 [pkcs15-init] apdu.c:515:sc_transmit: called
+P:5503; T:0x140027374019968 16:10:06.967 [pkcs15-init] apdu.c:363:sc_single_transmit: called
+P:5503; T:0x140027374019968 16:10:06.967 [pkcs15-init] apdu.c:367:sc_single_transmit: CLA:C, INS:A4, P1:0, P2:0, data(32) 0x56533fd42690
+P:5503; T:0x140027374019968 16:10:06.967 [pkcs15-init] reader-pcsc.c:336:pcsc_transmit: reader 'FT ePass2003Auto 00 00'
+P:5503; T:0x140027374019968 16:10:06.967 [pkcs15-init] reader-pcsc.c:337:pcsc_transmit: 
+Outgoing APDU (38 bytes):
+0C A4 00 00 20 87 11 01 C5 CA D1 EC 00 1B 5E 1C .... .........^.
+78 8F E7 62 77 98 D5 52 97 01 00 8E 08 79 D8 35 x..bw..R.....y.5
+29 0F DC C3 04 00                               ).....
+
+P:5503; T:0x140027374019968 16:10:06.967 [pkcs15-init] reader-pcsc.c:249:pcsc_internal_transmit: called
+P:5503; T:0x140027374019968 16:10:06.982 [pkcs15-init] reader-pcsc.c:346:pcsc_transmit: 
+Incoming APDU (67 bytes):
+87 31 01 05 34 37 1F 4B B3 1B 6D 93 C8 16 F3 39 .1..47.K..m....9
+DD 80 4B 06 B9 11 B9 87 88 9D 2E 34 41 A5 E4 4C ..K........4A..L
+A4 EB 90 F5 46 DF D4 A4 A6 9A F3 5D FC 7F 99 11 ....F......]....
+FB 8A E8 99 02 90 00 8E 08 73 48 12 AD CF 40 71 .........sH...@q
+2A 90 00                                        *..
+
+P:5503; T:0x140027374019968 16:10:06.982 [pkcs15-init] apdu.c:382:sc_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:06.982 [pkcs15-init] apdu.c:539:sc_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:06.982 [pkcs15-init] card.c:515:sc_unlock: called
+P:5503; T:0x140027374019968 16:10:06.982 [pkcs15-init] card-epass2003.c:1545:epass2003_sm_free_wrapped_apdu: called
+P:5503; T:0x140027374019968 16:10:06.982 [pkcs15-init] card-epass2003.c:1506:epass2003_sm_unwrap_apdu: called
+P:5503; T:0x140027374019968 16:10:06.982 [pkcs15-init] card-epass2003.c:257:epass2003_check_sw: (null)
+P:5503; T:0x140027374019968 16:10:06.982 [pkcs15-init] card-epass2003.c:1531:epass2003_sm_unwrap_apdu: unwrapped APDU: resplen 40, SW 9000
+P:5503; T:0x140027374019968 16:10:06.982 [pkcs15-init] card-epass2003.c:1534:epass2003_sm_unwrap_apdu: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:06.982 [pkcs15-init] card-epass2003.c:1566:epass2003_sm_free_wrapped_apdu: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:06.982 [pkcs15-init] sm.c:173:sc_sm_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:06.982 [pkcs15-init] apdu.c:374:sc_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:06.982 [pkcs15-init] apdu.c:539:sc_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:06.982 [pkcs15-init] card.c:515:sc_unlock: called
+P:5503; T:0x140027374019968 16:10:06.982 [pkcs15-init] reader-pcsc.c:759:pcsc_unlock: called
+P:5503; T:0x140027374019968 16:10:06.982 [pkcs15-init] card-epass2003.c:257:epass2003_check_sw: (null)
+P:5503; T:0x140027374019968 16:10:06.982 [pkcs15-init] card-epass2003.c:2283:epass2003_process_fci: processing FCI bytes
+P:5503; T:0x140027374019968 16:10:06.982 [pkcs15-init] card-epass2003.c:2287:epass2003_process_fci:   file identifier: 0x3F00
+P:5503; T:0x140027374019968 16:10:06.983 [pkcs15-init] card-epass2003.c:2353:epass2003_process_fci: type DF, EF structure 56
+P:5503; T:0x140027374019968 16:10:06.983 [pkcs15-init] card-epass2003.c:2362:epass2003_process_fci: 
+File name (14 bytes):
+65 6E 74 65 72 73 61 66 65 2D 66 69 70 73 entersafe-fips
+
+P:5503; T:0x140027374019968 16:10:06.983 [pkcs15-init] card-epass2003.c:2241:sec_attr_to_entry: called
+P:5503; T:0x140027374019968 16:10:06.983 [pkcs15-init] card-epass2003.c:2241:sec_attr_to_entry: called
+P:5503; T:0x140027374019968 16:10:06.983 [pkcs15-init] card-epass2003.c:2241:sec_attr_to_entry: called
+P:5503; T:0x140027374019968 16:10:06.983 [pkcs15-init] card-epass2003.c:1945:epass2003_select_fid: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:06.983 [pkcs15-init] apdu.c:550:sc_transmit_apdu: called
+P:5503; T:0x140027374019968 16:10:06.983 [pkcs15-init] card.c:466:sc_lock: called
+P:5503; T:0x140027374019968 16:10:06.983 [pkcs15-init] reader-pcsc.c:717:pcsc_lock: called
+P:5503; T:0x140027374019968 16:10:06.983 [pkcs15-init] card.c:505:sc_lock: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:06.983 [pkcs15-init] apdu.c:515:sc_transmit: called
+P:5503; T:0x140027374019968 16:10:06.983 [pkcs15-init] apdu.c:363:sc_single_transmit: called
+P:5503; T:0x140027374019968 16:10:06.983 [pkcs15-init] apdu.c:367:sc_single_transmit: CLA:0, INS:A4, P1:0, P2:0, data(2) 0x7ffc02f02240
+P:5503; T:0x140027374019968 16:10:06.983 [pkcs15-init] sm.c:133:sc_sm_single_transmit: called
+P:5503; T:0x140027374019968 16:10:06.983 [pkcs15-init] sm.c:134:sc_sm_single_transmit: SM_MODE:200
+P:5503; T:0x140027374019968 16:10:06.983 [pkcs15-init] card-epass2003.c:1578:epass2003_sm_get_wrapped_apdu: called
+P:5503; T:0x140027374019968 16:10:06.983 [pkcs15-init] card-epass2003.c:1288:epass2003_sm_wrap_apdu: called
+P:5503; T:0x140027374019968 16:10:06.983 [pkcs15-init] card-epass2003.c:1618:epass2003_sm_get_wrapped_apdu: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:06.983 [pkcs15-init] apdu.c:550:sc_transmit_apdu: called
+P:5503; T:0x140027374019968 16:10:06.983 [pkcs15-init] card.c:466:sc_lock: called
+P:5503; T:0x140027374019968 16:10:06.983 [pkcs15-init] card.c:505:sc_lock: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:06.983 [pkcs15-init] apdu.c:515:sc_transmit: called
+P:5503; T:0x140027374019968 16:10:06.983 [pkcs15-init] apdu.c:363:sc_single_transmit: called
+P:5503; T:0x140027374019968 16:10:06.983 [pkcs15-init] apdu.c:367:sc_single_transmit: CLA:C, INS:A4, P1:0, P2:0, data(32) 0x56533fd42690
+P:5503; T:0x140027374019968 16:10:06.983 [pkcs15-init] reader-pcsc.c:336:pcsc_transmit: reader 'FT ePass2003Auto 00 00'
+P:5503; T:0x140027374019968 16:10:06.983 [pkcs15-init] reader-pcsc.c:337:pcsc_transmit: 
+Outgoing APDU (38 bytes):
+0C A4 00 00 20 87 11 01 07 A1 14 9D B3 B4 C7 E7 .... ...........
+04 55 93 F8 E7 79 2E 40 97 01 00 8E 08 2D E0 E8 .U...y.@.....-..
+6A D2 78 94 23 00                               j.x.#.
+
+P:5503; T:0x140027374019968 16:10:06.983 [pkcs15-init] reader-pcsc.c:249:pcsc_internal_transmit: called
+P:5503; T:0x140027374019968 16:10:06.998 [pkcs15-init] reader-pcsc.c:346:pcsc_transmit: 
+Incoming APDU (67 bytes):
+87 31 01 D6 7C 8F B0 38 9F 59 45 81 E8 E5 F7 4D .1..|..8.YE....M
+5C 35 03 5F D6 1E 7E 3B B5 EE 70 A4 44 40 4D 01 \5._..~;..p.D@M.
+96 5A 59 18 AC 2F 59 C0 B4 42 42 3C 04 33 B9 01 .ZY../Y..BB<.3..
+3E BA 82 99 02 90 00 8E 08 3B D9 92 3F 62 05 7A >........;..?b.z
+90 90 00                                        ...
+
+P:5503; T:0x140027374019968 16:10:06.999 [pkcs15-init] apdu.c:382:sc_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:06.999 [pkcs15-init] apdu.c:539:sc_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:06.999 [pkcs15-init] card.c:515:sc_unlock: called
+P:5503; T:0x140027374019968 16:10:06.999 [pkcs15-init] card-epass2003.c:1545:epass2003_sm_free_wrapped_apdu: called
+P:5503; T:0x140027374019968 16:10:06.999 [pkcs15-init] card-epass2003.c:1506:epass2003_sm_unwrap_apdu: called
+P:5503; T:0x140027374019968 16:10:06.999 [pkcs15-init] card-epass2003.c:257:epass2003_check_sw: (null)
+P:5503; T:0x140027374019968 16:10:06.999 [pkcs15-init] card-epass2003.c:1531:epass2003_sm_unwrap_apdu: unwrapped APDU: resplen 38, SW 9000
+P:5503; T:0x140027374019968 16:10:06.999 [pkcs15-init] card-epass2003.c:1534:epass2003_sm_unwrap_apdu: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:06.999 [pkcs15-init] card-epass2003.c:1566:epass2003_sm_free_wrapped_apdu: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:06.999 [pkcs15-init] sm.c:173:sc_sm_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:06.999 [pkcs15-init] apdu.c:374:sc_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:06.999 [pkcs15-init] apdu.c:539:sc_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:06.999 [pkcs15-init] card.c:515:sc_unlock: called
+P:5503; T:0x140027374019968 16:10:06.999 [pkcs15-init] reader-pcsc.c:759:pcsc_unlock: called
+P:5503; T:0x140027374019968 16:10:06.999 [pkcs15-init] card-epass2003.c:257:epass2003_check_sw: (null)
+P:5503; T:0x140027374019968 16:10:06.999 [pkcs15-init] card-epass2003.c:2283:epass2003_process_fci: processing FCI bytes
+P:5503; T:0x140027374019968 16:10:06.999 [pkcs15-init] card-epass2003.c:2287:epass2003_process_fci:   file identifier: 0x5015
+P:5503; T:0x140027374019968 16:10:07.000 [pkcs15-init] card-epass2003.c:2353:epass2003_process_fci: type DF, EF structure 56
+P:5503; T:0x140027374019968 16:10:07.000 [pkcs15-init] card-epass2003.c:2362:epass2003_process_fci: 
+File name (12 bytes):
+A0 00 00 00 63 50 4B 43 53 2D 31 35 ....cPKCS-15
+
+P:5503; T:0x140027374019968 16:10:07.000 [pkcs15-init] card-epass2003.c:2241:sec_attr_to_entry: called
+P:5503; T:0x140027374019968 16:10:07.000 [pkcs15-init] card-epass2003.c:2241:sec_attr_to_entry: called
+P:5503; T:0x140027374019968 16:10:07.000 [pkcs15-init] card-epass2003.c:2241:sec_attr_to_entry: called
+P:5503; T:0x140027374019968 16:10:07.000 [pkcs15-init] card-epass2003.c:1945:epass2003_select_fid: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.000 [pkcs15-init] apdu.c:550:sc_transmit_apdu: called
+P:5503; T:0x140027374019968 16:10:07.000 [pkcs15-init] card.c:466:sc_lock: called
+P:5503; T:0x140027374019968 16:10:07.000 [pkcs15-init] reader-pcsc.c:717:pcsc_lock: called
+P:5503; T:0x140027374019968 16:10:07.000 [pkcs15-init] card.c:505:sc_lock: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.000 [pkcs15-init] apdu.c:515:sc_transmit: called
+P:5503; T:0x140027374019968 16:10:07.000 [pkcs15-init] apdu.c:363:sc_single_transmit: called
+P:5503; T:0x140027374019968 16:10:07.000 [pkcs15-init] apdu.c:367:sc_single_transmit: CLA:0, INS:A4, P1:0, P2:0, data(2) 0x7ffc02f022c0
+P:5503; T:0x140027374019968 16:10:07.000 [pkcs15-init] sm.c:133:sc_sm_single_transmit: called
+P:5503; T:0x140027374019968 16:10:07.000 [pkcs15-init] sm.c:134:sc_sm_single_transmit: SM_MODE:200
+P:5503; T:0x140027374019968 16:10:07.000 [pkcs15-init] card-epass2003.c:1578:epass2003_sm_get_wrapped_apdu: called
+P:5503; T:0x140027374019968 16:10:07.000 [pkcs15-init] card-epass2003.c:1288:epass2003_sm_wrap_apdu: called
+P:5503; T:0x140027374019968 16:10:07.000 [pkcs15-init] card-epass2003.c:1618:epass2003_sm_get_wrapped_apdu: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.000 [pkcs15-init] apdu.c:550:sc_transmit_apdu: called
+P:5503; T:0x140027374019968 16:10:07.000 [pkcs15-init] card.c:466:sc_lock: called
+P:5503; T:0x140027374019968 16:10:07.000 [pkcs15-init] card.c:505:sc_lock: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.000 [pkcs15-init] apdu.c:515:sc_transmit: called
+P:5503; T:0x140027374019968 16:10:07.000 [pkcs15-init] apdu.c:363:sc_single_transmit: called
+P:5503; T:0x140027374019968 16:10:07.000 [pkcs15-init] apdu.c:367:sc_single_transmit: CLA:C, INS:A4, P1:0, P2:0, data(32) 0x56533fd42690
+P:5503; T:0x140027374019968 16:10:07.000 [pkcs15-init] reader-pcsc.c:336:pcsc_transmit: reader 'FT ePass2003Auto 00 00'
+P:5503; T:0x140027374019968 16:10:07.001 [pkcs15-init] reader-pcsc.c:337:pcsc_transmit: 
+Outgoing APDU (38 bytes):
+0C A4 00 00 20 87 11 01 FD D1 CC BC 58 07 CB 38 .... .......X..8
+53 08 89 CA C1 88 E9 79 97 01 00 8E 08 7A 60 14 S......y.....z`.
+EC 1A 78 EE 7A 00                               ..x.z.
+
+P:5503; T:0x140027374019968 16:10:07.001 [pkcs15-init] reader-pcsc.c:249:pcsc_internal_transmit: called
+P:5503; T:0x140027374019968 16:10:07.008 [pkcs15-init] reader-pcsc.c:346:pcsc_transmit: 
+Incoming APDU (16 bytes):
+99 02 6A 82 8E 08 CD C6 1D 8E 51 C9 5D 1B 6A 82 ..j.......Q.].j.
+
+P:5503; T:0x140027374019968 16:10:07.009 [pkcs15-init] apdu.c:382:sc_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.009 [pkcs15-init] apdu.c:539:sc_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.009 [pkcs15-init] card.c:515:sc_unlock: called
+P:5503; T:0x140027374019968 16:10:07.009 [pkcs15-init] card-epass2003.c:1545:epass2003_sm_free_wrapped_apdu: called
+P:5503; T:0x140027374019968 16:10:07.009 [pkcs15-init] card-epass2003.c:1506:epass2003_sm_unwrap_apdu: called
+P:5503; T:0x140027374019968 16:10:07.009 [pkcs15-init] card-epass2003.c:257:epass2003_check_sw: File not found
+P:5503; T:0x140027374019968 16:10:07.009 [pkcs15-init] card-epass2003.c:1531:epass2003_sm_unwrap_apdu: unwrapped APDU: resplen 0, SW 6A82
+P:5503; T:0x140027374019968 16:10:07.009 [pkcs15-init] card-epass2003.c:1534:epass2003_sm_unwrap_apdu: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.009 [pkcs15-init] card-epass2003.c:1566:epass2003_sm_free_wrapped_apdu: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.009 [pkcs15-init] sm.c:173:sc_sm_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.009 [pkcs15-init] apdu.c:374:sc_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.009 [pkcs15-init] apdu.c:539:sc_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.009 [pkcs15-init] card.c:515:sc_unlock: called
+P:5503; T:0x140027374019968 16:10:07.009 [pkcs15-init] reader-pcsc.c:759:pcsc_unlock: called
+P:5503; T:0x140027374019968 16:10:07.009 [pkcs15-init] card-epass2003.c:257:epass2003_check_sw: File not found
+P:5503; T:0x140027374019968 16:10:07.009 [pkcs15-init] card-epass2003.c:1892:epass2003_select_fid_: returning with: -1201 (File not found)
+P:5503; T:0x140027374019968 16:10:07.009 [pkcs15-init] card-epass2003.c:1937:epass2003_select_fid: APDU transmit failed: -1201 (File not found)
+P:5503; T:0x140027374019968 16:10:07.009 [pkcs15-init] card.c:858:sc_select_file: 'SELECT' error: -1201 (File not found)
+P:5503; T:0x140027374019968 16:10:07.010 [pkcs15-init] profile.c:338:sc_profile_load: called
+P:5503; T:0x140027374019968 16:10:07.010 [pkcs15-init] profile.c:358:sc_profile_load: Using profile directory '/usr/share/opensc'.
+P:5503; T:0x140027374019968 16:10:07.010 [pkcs15-init] profile.c:366:sc_profile_load: Trying profile file /usr/share/opensc/pkcs15.profile
+P:5503; T:0x140027374019968 16:10:07.010 [pkcs15-init] profile.c:371:sc_profile_load: profile /usr/share/opensc/pkcs15.profile loaded ok
+P:5503; T:0x140027374019968 16:10:07.010 [pkcs15-init] profile.c:385:sc_profile_load: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.010 [pkcs15-init] profile.c:338:sc_profile_load: called
+P:5503; T:0x140027374019968 16:10:07.010 [pkcs15-init] profile.c:358:sc_profile_load: Using profile directory '/usr/share/opensc'.
+P:5503; T:0x140027374019968 16:10:07.010 [pkcs15-init] profile.c:366:sc_profile_load: Trying profile file /usr/share/opensc/epass2003.profile
+P:5503; T:0x140027374019968 16:10:07.010 [pkcs15-init] profile.c:371:sc_profile_load: profile /usr/share/opensc/epass2003.profile loaded ok
+P:5503; T:0x140027374019968 16:10:07.010 [pkcs15-init] profile.c:385:sc_profile_load: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.011 [pkcs15-init] profile.c:397:sc_profile_finish: called
+P:5503; T:0x140027374019968 16:10:07.011 [pkcs15-init] profile.c:440:sc_profile_finish: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.011 [pkcs15-init] pkcs15-lib.c:422:sc_pkcs15init_bind: returning with: 0 (Success)
+About to erase card.
+P:5503; T:0x140027374019968 16:10:07.011 [pkcs15-init] card.c:466:sc_lock: called
+P:5503; T:0x140027374019968 16:10:07.011 [pkcs15-init] reader-pcsc.c:717:pcsc_lock: called
+P:5503; T:0x140027374019968 16:10:07.011 [pkcs15-init] card.c:505:sc_lock: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.011 [pkcs15-init] pkcs15-lib.c:511:sc_pkcs15init_erase_card: called
+P:5503; T:0x140027374019968 16:10:07.011 [pkcs15-init] pkcs15.c:1281:sc_pkcs15_bind: called
+P:5503; T:0x140027374019968 16:10:07.011 [pkcs15-init] pkcs15.c:1282:sc_pkcs15_bind: application(aid:'empty')
+P:5503; T:0x140027374019968 16:10:07.011 [pkcs15-init] pkcs15.c:1332:sc_pkcs15_bind: PKCS#15 options: use_file_cache=0 use_pin_cache=1 pin_cache_counter=10 pin_cache_ignore_user_consent=0 pin_protected_certificate=0
+P:5503; T:0x140027374019968 16:10:07.011 [pkcs15-init] card.c:466:sc_lock: called
+P:5503; T:0x140027374019968 16:10:07.011 [pkcs15-init] card.c:505:sc_lock: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.011 [pkcs15-init] pkcs15.c:1345:sc_pkcs15_bind: PKCS#15 emulation enabled
+P:5503; T:0x140027374019968 16:10:07.011 [pkcs15-init] pkcs15.c:987:sc_pkcs15_bind_internal: called
+P:5503; T:0x140027374019968 16:10:07.011 [pkcs15-init] dir.c:171:sc_enum_apps: called
+P:5503; T:0x140027374019968 16:10:07.011 [pkcs15-init] card.c:836:sc_select_file: called; type=2, path=3f002f00
+P:5503; T:0x140027374019968 16:10:07.011 [pkcs15-init] card-epass2003.c:2013:epass2003_select_file: called
+P:5503; T:0x140027374019968 16:10:07.011 [pkcs15-init] apdu.c:550:sc_transmit_apdu: called
+P:5503; T:0x140027374019968 16:10:07.011 [pkcs15-init] card.c:466:sc_lock: called
+P:5503; T:0x140027374019968 16:10:07.011 [pkcs15-init] card.c:505:sc_lock: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.011 [pkcs15-init] apdu.c:515:sc_transmit: called
+P:5503; T:0x140027374019968 16:10:07.011 [pkcs15-init] apdu.c:363:sc_single_transmit: called
+P:5503; T:0x140027374019968 16:10:07.011 [pkcs15-init] apdu.c:367:sc_single_transmit: CLA:0, INS:A4, P1:0, P2:0, data(2) 0x7ffc02f02540
+P:5503; T:0x140027374019968 16:10:07.011 [pkcs15-init] sm.c:133:sc_sm_single_transmit: called
+P:5503; T:0x140027374019968 16:10:07.011 [pkcs15-init] sm.c:134:sc_sm_single_transmit: SM_MODE:200
+P:5503; T:0x140027374019968 16:10:07.012 [pkcs15-init] card-epass2003.c:1578:epass2003_sm_get_wrapped_apdu: called
+P:5503; T:0x140027374019968 16:10:07.012 [pkcs15-init] card-epass2003.c:1288:epass2003_sm_wrap_apdu: called
+P:5503; T:0x140027374019968 16:10:07.012 [pkcs15-init] card-epass2003.c:1618:epass2003_sm_get_wrapped_apdu: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.012 [pkcs15-init] apdu.c:550:sc_transmit_apdu: called
+P:5503; T:0x140027374019968 16:10:07.012 [pkcs15-init] card.c:466:sc_lock: called
+P:5503; T:0x140027374019968 16:10:07.012 [pkcs15-init] card.c:505:sc_lock: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.012 [pkcs15-init] apdu.c:515:sc_transmit: called
+P:5503; T:0x140027374019968 16:10:07.012 [pkcs15-init] apdu.c:363:sc_single_transmit: called
+P:5503; T:0x140027374019968 16:10:07.012 [pkcs15-init] apdu.c:367:sc_single_transmit: CLA:C, INS:A4, P1:0, P2:0, data(32) 0x56533fd42690
+P:5503; T:0x140027374019968 16:10:07.012 [pkcs15-init] reader-pcsc.c:336:pcsc_transmit: reader 'FT ePass2003Auto 00 00'
+P:5503; T:0x140027374019968 16:10:07.012 [pkcs15-init] reader-pcsc.c:337:pcsc_transmit: 
+Outgoing APDU (38 bytes):
+0C A4 00 00 20 87 11 01 C5 CA D1 EC 00 1B 5E 1C .... .........^.
+78 8F E7 62 77 98 D5 52 97 01 00 8E 08 58 B5 C1 x..bw..R.....X..
+6B B2 DE 98 A2 00                               k.....
+
+P:5503; T:0x140027374019968 16:10:07.012 [pkcs15-init] reader-pcsc.c:249:pcsc_internal_transmit: called
+P:5503; T:0x140027374019968 16:10:07.026 [pkcs15-init] reader-pcsc.c:346:pcsc_transmit: 
+Incoming APDU (67 bytes):
+87 31 01 05 34 37 1F 4B B3 1B 6D 93 C8 16 F3 39 .1..47.K..m....9
+DD 80 4B 06 B9 11 B9 87 88 9D 2E 34 41 A5 E4 4C ..K........4A..L
+A4 EB 90 F5 46 DF D4 A4 A6 9A F3 5D FC 7F 99 11 ....F......]....
+FB 8A E8 99 02 90 00 8E 08 57 ED 31 84 3F C4 F8 .........W.1.?..
+89 90 00                                        ...
+
+P:5503; T:0x140027374019968 16:10:07.027 [pkcs15-init] apdu.c:382:sc_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.027 [pkcs15-init] apdu.c:539:sc_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.027 [pkcs15-init] card.c:515:sc_unlock: called
+P:5503; T:0x140027374019968 16:10:07.027 [pkcs15-init] card-epass2003.c:1545:epass2003_sm_free_wrapped_apdu: called
+P:5503; T:0x140027374019968 16:10:07.027 [pkcs15-init] card-epass2003.c:1506:epass2003_sm_unwrap_apdu: called
+P:5503; T:0x140027374019968 16:10:07.027 [pkcs15-init] card-epass2003.c:257:epass2003_check_sw: (null)
+P:5503; T:0x140027374019968 16:10:07.027 [pkcs15-init] card-epass2003.c:1531:epass2003_sm_unwrap_apdu: unwrapped APDU: resplen 40, SW 9000
+P:5503; T:0x140027374019968 16:10:07.027 [pkcs15-init] card-epass2003.c:1534:epass2003_sm_unwrap_apdu: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.027 [pkcs15-init] card-epass2003.c:1566:epass2003_sm_free_wrapped_apdu: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.027 [pkcs15-init] sm.c:173:sc_sm_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.027 [pkcs15-init] apdu.c:374:sc_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.027 [pkcs15-init] apdu.c:539:sc_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.027 [pkcs15-init] card.c:515:sc_unlock: called
+P:5503; T:0x140027374019968 16:10:07.027 [pkcs15-init] card-epass2003.c:257:epass2003_check_sw: (null)
+P:5503; T:0x140027374019968 16:10:07.027 [pkcs15-init] card-epass2003.c:2283:epass2003_process_fci: processing FCI bytes
+P:5503; T:0x140027374019968 16:10:07.027 [pkcs15-init] card-epass2003.c:2287:epass2003_process_fci:   file identifier: 0x3F00
+P:5503; T:0x140027374019968 16:10:07.027 [pkcs15-init] card-epass2003.c:2353:epass2003_process_fci: type DF, EF structure 56
+P:5503; T:0x140027374019968 16:10:07.027 [pkcs15-init] card-epass2003.c:2362:epass2003_process_fci: 
+File name (14 bytes):
+65 6E 74 65 72 73 61 66 65 2D 66 69 70 73 entersafe-fips
+
+P:5503; T:0x140027374019968 16:10:07.027 [pkcs15-init] card-epass2003.c:2241:sec_attr_to_entry: called
+P:5503; T:0x140027374019968 16:10:07.027 [pkcs15-init] card-epass2003.c:2241:sec_attr_to_entry: called
+P:5503; T:0x140027374019968 16:10:07.027 [pkcs15-init] card-epass2003.c:2241:sec_attr_to_entry: called
+P:5503; T:0x140027374019968 16:10:07.027 [pkcs15-init] card-epass2003.c:1945:epass2003_select_fid: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.027 [pkcs15-init] apdu.c:550:sc_transmit_apdu: called
+P:5503; T:0x140027374019968 16:10:07.028 [pkcs15-init] card.c:466:sc_lock: called
+P:5503; T:0x140027374019968 16:10:07.028 [pkcs15-init] card.c:505:sc_lock: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.028 [pkcs15-init] apdu.c:515:sc_transmit: called
+P:5503; T:0x140027374019968 16:10:07.028 [pkcs15-init] apdu.c:363:sc_single_transmit: called
+P:5503; T:0x140027374019968 16:10:07.028 [pkcs15-init] apdu.c:367:sc_single_transmit: CLA:0, INS:A4, P1:0, P2:0, data(2) 0x7ffc02f025c0
+P:5503; T:0x140027374019968 16:10:07.028 [pkcs15-init] sm.c:133:sc_sm_single_transmit: called
+P:5503; T:0x140027374019968 16:10:07.028 [pkcs15-init] sm.c:134:sc_sm_single_transmit: SM_MODE:200
+P:5503; T:0x140027374019968 16:10:07.028 [pkcs15-init] card-epass2003.c:1578:epass2003_sm_get_wrapped_apdu: called
+P:5503; T:0x140027374019968 16:10:07.028 [pkcs15-init] card-epass2003.c:1288:epass2003_sm_wrap_apdu: called
+P:5503; T:0x140027374019968 16:10:07.028 [pkcs15-init] card-epass2003.c:1618:epass2003_sm_get_wrapped_apdu: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.028 [pkcs15-init] apdu.c:550:sc_transmit_apdu: called
+P:5503; T:0x140027374019968 16:10:07.028 [pkcs15-init] card.c:466:sc_lock: called
+P:5503; T:0x140027374019968 16:10:07.028 [pkcs15-init] card.c:505:sc_lock: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.028 [pkcs15-init] apdu.c:515:sc_transmit: called
+P:5503; T:0x140027374019968 16:10:07.028 [pkcs15-init] apdu.c:363:sc_single_transmit: called
+P:5503; T:0x140027374019968 16:10:07.028 [pkcs15-init] apdu.c:367:sc_single_transmit: CLA:C, INS:A4, P1:0, P2:0, data(32) 0x56533fd42690
+P:5503; T:0x140027374019968 16:10:07.028 [pkcs15-init] reader-pcsc.c:336:pcsc_transmit: reader 'FT ePass2003Auto 00 00'
+P:5503; T:0x140027374019968 16:10:07.028 [pkcs15-init] reader-pcsc.c:337:pcsc_transmit: 
+Outgoing APDU (38 bytes):
+0C A4 00 00 20 87 11 01 1D B3 6B E0 B0 05 1A B7 .... .....k.....
+42 D9 79 1C 95 7E 19 02 97 01 00 8E 08 44 A4 8E B.y..~.......D..
+01 A2 49 67 EF 00                               ..Ig..
+
+P:5503; T:0x140027374019968 16:10:07.028 [pkcs15-init] reader-pcsc.c:249:pcsc_internal_transmit: called
+P:5503; T:0x140027374019968 16:10:07.041 [pkcs15-init] reader-pcsc.c:346:pcsc_transmit: 
+Incoming APDU (51 bytes):
+87 21 01 4F 1B 93 B5 D7 FA B3 6A 95 7B 52 A9 D5 .!.O......j.{R..
+DA 45 C7 AA 66 2B 40 26 6B 04 F9 31 31 79 37 73 .E..f+@&k..11y7s
+18 4A 50 99 02 90 00 8E 08 31 4F 58 97 BB 60 B9 .JP......1OX..`.
+23 90 00                                        #..
+
+P:5503; T:0x140027374019968 16:10:07.041 [pkcs15-init] apdu.c:382:sc_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.041 [pkcs15-init] apdu.c:539:sc_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.041 [pkcs15-init] card.c:515:sc_unlock: called
+P:5503; T:0x140027374019968 16:10:07.041 [pkcs15-init] card-epass2003.c:1545:epass2003_sm_free_wrapped_apdu: called
+P:5503; T:0x140027374019968 16:10:07.041 [pkcs15-init] card-epass2003.c:1506:epass2003_sm_unwrap_apdu: called
+P:5503; T:0x140027374019968 16:10:07.041 [pkcs15-init] card-epass2003.c:257:epass2003_check_sw: (null)
+P:5503; T:0x140027374019968 16:10:07.041 [pkcs15-init] card-epass2003.c:1531:epass2003_sm_unwrap_apdu: unwrapped APDU: resplen 23, SW 9000
+P:5503; T:0x140027374019968 16:10:07.041 [pkcs15-init] card-epass2003.c:1534:epass2003_sm_unwrap_apdu: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.041 [pkcs15-init] card-epass2003.c:1566:epass2003_sm_free_wrapped_apdu: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.041 [pkcs15-init] sm.c:173:sc_sm_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.041 [pkcs15-init] apdu.c:374:sc_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.041 [pkcs15-init] apdu.c:539:sc_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.041 [pkcs15-init] card.c:515:sc_unlock: called
+P:5503; T:0x140027374019968 16:10:07.041 [pkcs15-init] card-epass2003.c:257:epass2003_check_sw: (null)
+P:5503; T:0x140027374019968 16:10:07.041 [pkcs15-init] card-epass2003.c:2283:epass2003_process_fci: processing FCI bytes
+P:5503; T:0x140027374019968 16:10:07.041 [pkcs15-init] card-epass2003.c:2287:epass2003_process_fci:   file identifier: 0x2F00
+P:5503; T:0x140027374019968 16:10:07.041 [pkcs15-init] card-epass2003.c:2353:epass2003_process_fci: type working EF, EF structure 4
+P:5503; T:0x140027374019968 16:10:07.041 [pkcs15-init] card-epass2003.c:2241:sec_attr_to_entry: called
+P:5503; T:0x140027374019968 16:10:07.041 [pkcs15-init] card-epass2003.c:2241:sec_attr_to_entry: called
+P:5503; T:0x140027374019968 16:10:07.041 [pkcs15-init] card-epass2003.c:2241:sec_attr_to_entry: called
+P:5503; T:0x140027374019968 16:10:07.041 [pkcs15-init] card-epass2003.c:2241:sec_attr_to_entry: called
+P:5503; T:0x140027374019968 16:10:07.042 [pkcs15-init] card-epass2003.c:1945:epass2003_select_fid: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.042 [pkcs15-init] card.c:871:sc_select_file: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.042 [pkcs15-init] card.c:948:sc_read_record: called
+P:5503; T:0x140027374019968 16:10:07.042 [pkcs15-init] card.c:466:sc_lock: called
+P:5503; T:0x140027374019968 16:10:07.042 [pkcs15-init] card.c:505:sc_lock: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.042 [pkcs15-init] apdu.c:550:sc_transmit_apdu: called
+P:5503; T:0x140027374019968 16:10:07.042 [pkcs15-init] card.c:466:sc_lock: called
+P:5503; T:0x140027374019968 16:10:07.042 [pkcs15-init] card.c:505:sc_lock: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.042 [pkcs15-init] apdu.c:515:sc_transmit: called
+P:5503; T:0x140027374019968 16:10:07.042 [pkcs15-init] apdu.c:363:sc_single_transmit: called
+P:5503; T:0x140027374019968 16:10:07.042 [pkcs15-init] apdu.c:367:sc_single_transmit: CLA:0, INS:B2, P1:1, P2:4, data(0) (nil)
+P:5503; T:0x140027374019968 16:10:07.042 [pkcs15-init] sm.c:133:sc_sm_single_transmit: called
+P:5503; T:0x140027374019968 16:10:07.042 [pkcs15-init] sm.c:134:sc_sm_single_transmit: SM_MODE:200
+P:5503; T:0x140027374019968 16:10:07.042 [pkcs15-init] card-epass2003.c:1578:epass2003_sm_get_wrapped_apdu: called
+P:5503; T:0x140027374019968 16:10:07.042 [pkcs15-init] card-epass2003.c:1288:epass2003_sm_wrap_apdu: called
+P:5503; T:0x140027374019968 16:10:07.042 [pkcs15-init] card-epass2003.c:1618:epass2003_sm_get_wrapped_apdu: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.042 [pkcs15-init] apdu.c:550:sc_transmit_apdu: called
+P:5503; T:0x140027374019968 16:10:07.042 [pkcs15-init] card.c:466:sc_lock: called
+P:5503; T:0x140027374019968 16:10:07.042 [pkcs15-init] card.c:505:sc_lock: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.043 [pkcs15-init] apdu.c:515:sc_transmit: called
+P:5503; T:0x140027374019968 16:10:07.043 [pkcs15-init] apdu.c:363:sc_single_transmit: called
+P:5503; T:0x140027374019968 16:10:07.043 [pkcs15-init] apdu.c:367:sc_single_transmit: CLA:C, INS:B2, P1:1, P2:4, data(14) 0x56533fd42690
+P:5503; T:0x140027374019968 16:10:07.043 [pkcs15-init] reader-pcsc.c:336:pcsc_transmit: reader 'FT ePass2003Auto 00 00'
+P:5503; T:0x140027374019968 16:10:07.043 [pkcs15-init] reader-pcsc.c:337:pcsc_transmit: 
+Outgoing APDU (23 bytes):
+0C B2 01 04 00 00 0E 97 02 00 D8 8E 08 01 B5 9D ................
+63 81 D0 33 1D 00 D8                            c..3...
+
+P:5503; T:0x140027374019968 16:10:07.043 [pkcs15-init] reader-pcsc.c:249:pcsc_internal_transmit: called
+P:5503; T:0x140027374019968 16:10:07.047 [pkcs15-init] reader-pcsc.c:346:pcsc_transmit: 
+Incoming APDU (16 bytes):
+99 02 6A 83 8E 08 C6 06 2B 90 C1 1C D4 B5 6A 83 ..j.....+.....j.
+
+P:5503; T:0x140027374019968 16:10:07.047 [pkcs15-init] apdu.c:382:sc_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.047 [pkcs15-init] apdu.c:539:sc_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.048 [pkcs15-init] card.c:515:sc_unlock: called
+P:5503; T:0x140027374019968 16:10:07.048 [pkcs15-init] card-epass2003.c:1545:epass2003_sm_free_wrapped_apdu: called
+P:5503; T:0x140027374019968 16:10:07.048 [pkcs15-init] card-epass2003.c:1506:epass2003_sm_unwrap_apdu: called
+P:5503; T:0x140027374019968 16:10:07.048 [pkcs15-init] card-epass2003.c:257:epass2003_check_sw: Record not found
+P:5503; T:0x140027374019968 16:10:07.048 [pkcs15-init] card-epass2003.c:1531:epass2003_sm_unwrap_apdu: unwrapped APDU: resplen 0, SW 6A83
+P:5503; T:0x140027374019968 16:10:07.048 [pkcs15-init] card-epass2003.c:1534:epass2003_sm_unwrap_apdu: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.048 [pkcs15-init] card-epass2003.c:1566:epass2003_sm_free_wrapped_apdu: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.048 [pkcs15-init] sm.c:173:sc_sm_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.048 [pkcs15-init] apdu.c:374:sc_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.048 [pkcs15-init] apdu.c:539:sc_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.048 [pkcs15-init] card.c:515:sc_unlock: called
+P:5503; T:0x140027374019968 16:10:07.048 [pkcs15-init] card-epass2003.c:257:epass2003_check_sw: Record not found
+P:5503; T:0x140027374019968 16:10:07.048 [pkcs15-init] iso7816.c:261:iso7816_read_record: Card returned error: -1202 (Record not found)
+P:5503; T:0x140027374019968 16:10:07.048 [pkcs15-init] iso7816.c:279:iso7816_read_record: returning with: -1202 (Record not found)
+P:5503; T:0x140027374019968 16:10:07.048 [pkcs15-init] card.c:515:sc_unlock: called
+P:5503; T:0x140027374019968 16:10:07.048 [pkcs15-init] card.c:973:sc_read_record: returning with: -1202 (Record not found)
+P:5503; T:0x140027374019968 16:10:07.048 [pkcs15-init] dir.c:265:sc_enum_apps: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.048 [pkcs15-init] pkcs15.c:1025:sc_pkcs15_bind_internal: application path '3f005015'
+P:5503; T:0x140027374019968 16:10:07.048 [pkcs15-init] card.c:836:sc_select_file: called; type=2, path=3f005015
+P:5503; T:0x140027374019968 16:10:07.048 [pkcs15-init] card-epass2003.c:2013:epass2003_select_file: called
+P:5503; T:0x140027374019968 16:10:07.048 [pkcs15-init] apdu.c:550:sc_transmit_apdu: called
+P:5503; T:0x140027374019968 16:10:07.048 [pkcs15-init] card.c:466:sc_lock: called
+P:5503; T:0x140027374019968 16:10:07.048 [pkcs15-init] card.c:505:sc_lock: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.048 [pkcs15-init] apdu.c:515:sc_transmit: called
+P:5503; T:0x140027374019968 16:10:07.048 [pkcs15-init] apdu.c:363:sc_single_transmit: called
+P:5503; T:0x140027374019968 16:10:07.048 [pkcs15-init] apdu.c:367:sc_single_transmit: CLA:0, INS:A4, P1:0, P2:0, data(2) 0x7ffc02f02700
+P:5503; T:0x140027374019968 16:10:07.048 [pkcs15-init] sm.c:133:sc_sm_single_transmit: called
+P:5503; T:0x140027374019968 16:10:07.048 [pkcs15-init] sm.c:134:sc_sm_single_transmit: SM_MODE:200
+P:5503; T:0x140027374019968 16:10:07.049 [pkcs15-init] card-epass2003.c:1578:epass2003_sm_get_wrapped_apdu: called
+P:5503; T:0x140027374019968 16:10:07.049 [pkcs15-init] card-epass2003.c:1288:epass2003_sm_wrap_apdu: called
+P:5503; T:0x140027374019968 16:10:07.049 [pkcs15-init] card-epass2003.c:1618:epass2003_sm_get_wrapped_apdu: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.049 [pkcs15-init] apdu.c:550:sc_transmit_apdu: called
+P:5503; T:0x140027374019968 16:10:07.049 [pkcs15-init] card.c:466:sc_lock: called
+P:5503; T:0x140027374019968 16:10:07.049 [pkcs15-init] card.c:505:sc_lock: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.049 [pkcs15-init] apdu.c:515:sc_transmit: called
+P:5503; T:0x140027374019968 16:10:07.049 [pkcs15-init] apdu.c:363:sc_single_transmit: called
+P:5503; T:0x140027374019968 16:10:07.049 [pkcs15-init] apdu.c:367:sc_single_transmit: CLA:C, INS:A4, P1:0, P2:0, data(32) 0x56533fd42690
+P:5503; T:0x140027374019968 16:10:07.049 [pkcs15-init] reader-pcsc.c:336:pcsc_transmit: reader 'FT ePass2003Auto 00 00'
+P:5503; T:0x140027374019968 16:10:07.049 [pkcs15-init] reader-pcsc.c:337:pcsc_transmit: 
+Outgoing APDU (38 bytes):
+0C A4 00 00 20 87 11 01 C5 CA D1 EC 00 1B 5E 1C .... .........^.
+78 8F E7 62 77 98 D5 52 97 01 00 8E 08 81 51 B9 x..bw..R......Q.
+A6 2F D7 31 A4 00                               ./.1..
+
+P:5503; T:0x140027374019968 16:10:07.049 [pkcs15-init] reader-pcsc.c:249:pcsc_internal_transmit: called
+P:5503; T:0x140027374019968 16:10:07.063 [pkcs15-init] reader-pcsc.c:346:pcsc_transmit: 
+Incoming APDU (67 bytes):
+87 31 01 05 34 37 1F 4B B3 1B 6D 93 C8 16 F3 39 .1..47.K..m....9
+DD 80 4B 06 B9 11 B9 87 88 9D 2E 34 41 A5 E4 4C ..K........4A..L
+A4 EB 90 F5 46 DF D4 A4 A6 9A F3 5D FC 7F 99 11 ....F......]....
+FB 8A E8 99 02 90 00 8E 08 A9 A0 B4 EA 31 C2 9E .............1..
+91 90 00                                        ...
+
+P:5503; T:0x140027374019968 16:10:07.064 [pkcs15-init] apdu.c:382:sc_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.064 [pkcs15-init] apdu.c:539:sc_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.064 [pkcs15-init] card.c:515:sc_unlock: called
+P:5503; T:0x140027374019968 16:10:07.064 [pkcs15-init] card-epass2003.c:1545:epass2003_sm_free_wrapped_apdu: called
+P:5503; T:0x140027374019968 16:10:07.064 [pkcs15-init] card-epass2003.c:1506:epass2003_sm_unwrap_apdu: called
+P:5503; T:0x140027374019968 16:10:07.064 [pkcs15-init] card-epass2003.c:257:epass2003_check_sw: (null)
+P:5503; T:0x140027374019968 16:10:07.064 [pkcs15-init] card-epass2003.c:1531:epass2003_sm_unwrap_apdu: unwrapped APDU: resplen 40, SW 9000
+P:5503; T:0x140027374019968 16:10:07.064 [pkcs15-init] card-epass2003.c:1534:epass2003_sm_unwrap_apdu: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.064 [pkcs15-init] card-epass2003.c:1566:epass2003_sm_free_wrapped_apdu: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.064 [pkcs15-init] sm.c:173:sc_sm_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.064 [pkcs15-init] apdu.c:374:sc_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.064 [pkcs15-init] apdu.c:539:sc_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.064 [pkcs15-init] card.c:515:sc_unlock: called
+P:5503; T:0x140027374019968 16:10:07.064 [pkcs15-init] card-epass2003.c:257:epass2003_check_sw: (null)
+P:5503; T:0x140027374019968 16:10:07.064 [pkcs15-init] card-epass2003.c:2283:epass2003_process_fci: processing FCI bytes
+P:5503; T:0x140027374019968 16:10:07.064 [pkcs15-init] card-epass2003.c:2287:epass2003_process_fci:   file identifier: 0x3F00
+P:5503; T:0x140027374019968 16:10:07.064 [pkcs15-init] card-epass2003.c:2353:epass2003_process_fci: type DF, EF structure 56
+P:5503; T:0x140027374019968 16:10:07.064 [pkcs15-init] card-epass2003.c:2362:epass2003_process_fci: 
+File name (14 bytes):
+65 6E 74 65 72 73 61 66 65 2D 66 69 70 73 entersafe-fips
+
+P:5503; T:0x140027374019968 16:10:07.064 [pkcs15-init] card-epass2003.c:2241:sec_attr_to_entry: called
+P:5503; T:0x140027374019968 16:10:07.064 [pkcs15-init] card-epass2003.c:2241:sec_attr_to_entry: called
+P:5503; T:0x140027374019968 16:10:07.064 [pkcs15-init] card-epass2003.c:2241:sec_attr_to_entry: called
+P:5503; T:0x140027374019968 16:10:07.064 [pkcs15-init] card-epass2003.c:1945:epass2003_select_fid: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.064 [pkcs15-init] apdu.c:550:sc_transmit_apdu: called
+P:5503; T:0x140027374019968 16:10:07.064 [pkcs15-init] card.c:466:sc_lock: called
+P:5503; T:0x140027374019968 16:10:07.064 [pkcs15-init] card.c:505:sc_lock: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.064 [pkcs15-init] apdu.c:515:sc_transmit: called
+P:5503; T:0x140027374019968 16:10:07.065 [pkcs15-init] apdu.c:363:sc_single_transmit: called
+P:5503; T:0x140027374019968 16:10:07.065 [pkcs15-init] apdu.c:367:sc_single_transmit: CLA:0, INS:A4, P1:0, P2:0, data(2) 0x7ffc02f02770
+P:5503; T:0x140027374019968 16:10:07.065 [pkcs15-init] sm.c:133:sc_sm_single_transmit: called
+P:5503; T:0x140027374019968 16:10:07.065 [pkcs15-init] sm.c:134:sc_sm_single_transmit: SM_MODE:200
+P:5503; T:0x140027374019968 16:10:07.065 [pkcs15-init] card-epass2003.c:1578:epass2003_sm_get_wrapped_apdu: called
+P:5503; T:0x140027374019968 16:10:07.065 [pkcs15-init] card-epass2003.c:1288:epass2003_sm_wrap_apdu: called
+P:5503; T:0x140027374019968 16:10:07.065 [pkcs15-init] card-epass2003.c:1618:epass2003_sm_get_wrapped_apdu: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.065 [pkcs15-init] apdu.c:550:sc_transmit_apdu: called
+P:5503; T:0x140027374019968 16:10:07.065 [pkcs15-init] card.c:466:sc_lock: called
+P:5503; T:0x140027374019968 16:10:07.065 [pkcs15-init] card.c:505:sc_lock: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.065 [pkcs15-init] apdu.c:515:sc_transmit: called
+P:5503; T:0x140027374019968 16:10:07.065 [pkcs15-init] apdu.c:363:sc_single_transmit: called
+P:5503; T:0x140027374019968 16:10:07.065 [pkcs15-init] apdu.c:367:sc_single_transmit: CLA:C, INS:A4, P1:0, P2:0, data(32) 0x56533fd42690
+P:5503; T:0x140027374019968 16:10:07.065 [pkcs15-init] reader-pcsc.c:336:pcsc_transmit: reader 'FT ePass2003Auto 00 00'
+P:5503; T:0x140027374019968 16:10:07.065 [pkcs15-init] reader-pcsc.c:337:pcsc_transmit: 
+Outgoing APDU (38 bytes):
+0C A4 00 00 20 87 11 01 07 A1 14 9D B3 B4 C7 E7 .... ...........
+04 55 93 F8 E7 79 2E 40 97 01 00 8E 08 56 B6 D2 .U...y.@.....V..
+BB 33 F1 FF 4F 00                               .3..O.
+
+P:5503; T:0x140027374019968 16:10:07.065 [pkcs15-init] reader-pcsc.c:249:pcsc_internal_transmit: called
+P:5503; T:0x140027374019968 16:10:07.080 [pkcs15-init] reader-pcsc.c:346:pcsc_transmit: 
+Incoming APDU (67 bytes):
+87 31 01 D6 7C 8F B0 38 9F 59 45 81 E8 E5 F7 4D .1..|..8.YE....M
+5C 35 03 5F D6 1E 7E 3B B5 EE 70 A4 44 40 4D 01 \5._..~;..p.D@M.
+96 5A 59 18 AC 2F 59 C0 B4 42 42 3C 04 33 B9 01 .ZY../Y..BB<.3..
+3E BA 82 99 02 90 00 8E 08 07 72 AF 68 DD C2 53 >.........r.h..S
+A9 90 00                                        ...
+
+P:5503; T:0x140027374019968 16:10:07.080 [pkcs15-init] apdu.c:382:sc_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.080 [pkcs15-init] apdu.c:539:sc_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.080 [pkcs15-init] card.c:515:sc_unlock: called
+P:5503; T:0x140027374019968 16:10:07.080 [pkcs15-init] card-epass2003.c:1545:epass2003_sm_free_wrapped_apdu: called
+P:5503; T:0x140027374019968 16:10:07.080 [pkcs15-init] card-epass2003.c:1506:epass2003_sm_unwrap_apdu: called
+P:5503; T:0x140027374019968 16:10:07.080 [pkcs15-init] card-epass2003.c:257:epass2003_check_sw: (null)
+P:5503; T:0x140027374019968 16:10:07.080 [pkcs15-init] card-epass2003.c:1531:epass2003_sm_unwrap_apdu: unwrapped APDU: resplen 38, SW 9000
+P:5503; T:0x140027374019968 16:10:07.080 [pkcs15-init] card-epass2003.c:1534:epass2003_sm_unwrap_apdu: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.081 [pkcs15-init] card-epass2003.c:1566:epass2003_sm_free_wrapped_apdu: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.081 [pkcs15-init] sm.c:173:sc_sm_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.081 [pkcs15-init] apdu.c:374:sc_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.081 [pkcs15-init] apdu.c:539:sc_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.081 [pkcs15-init] card.c:515:sc_unlock: called
+P:5503; T:0x140027374019968 16:10:07.081 [pkcs15-init] card-epass2003.c:257:epass2003_check_sw: (null)
+P:5503; T:0x140027374019968 16:10:07.081 [pkcs15-init] card-epass2003.c:2283:epass2003_process_fci: processing FCI bytes
+P:5503; T:0x140027374019968 16:10:07.081 [pkcs15-init] card-epass2003.c:2287:epass2003_process_fci:   file identifier: 0x5015
+P:5503; T:0x140027374019968 16:10:07.081 [pkcs15-init] card-epass2003.c:2353:epass2003_process_fci: type DF, EF structure 56
+P:5503; T:0x140027374019968 16:10:07.081 [pkcs15-init] card-epass2003.c:2362:epass2003_process_fci: 
+File name (12 bytes):
+A0 00 00 00 63 50 4B 43 53 2D 31 35 ....cPKCS-15
+
+P:5503; T:0x140027374019968 16:10:07.081 [pkcs15-init] card-epass2003.c:2241:sec_attr_to_entry: called
+P:5503; T:0x140027374019968 16:10:07.081 [pkcs15-init] card-epass2003.c:2241:sec_attr_to_entry: called
+P:5503; T:0x140027374019968 16:10:07.081 [pkcs15-init] card-epass2003.c:2241:sec_attr_to_entry: called
+P:5503; T:0x140027374019968 16:10:07.081 [pkcs15-init] card-epass2003.c:1945:epass2003_select_fid: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.081 [pkcs15-init] card.c:871:sc_select_file: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.081 [pkcs15-init] pkcs15.c:1051:sc_pkcs15_bind_internal: absolute path to EF(ODF) 3f0050155031
+P:5503; T:0x140027374019968 16:10:07.081 [pkcs15-init] card.c:836:sc_select_file: called; type=2, path=3f0050155031
+P:5503; T:0x140027374019968 16:10:07.081 [pkcs15-init] card-epass2003.c:2013:epass2003_select_file: called
+P:5503; T:0x140027374019968 16:10:07.081 [pkcs15-init] apdu.c:550:sc_transmit_apdu: called
+P:5503; T:0x140027374019968 16:10:07.081 [pkcs15-init] card.c:466:sc_lock: called
+P:5503; T:0x140027374019968 16:10:07.081 [pkcs15-init] card.c:505:sc_lock: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.081 [pkcs15-init] apdu.c:515:sc_transmit: called
+P:5503; T:0x140027374019968 16:10:07.081 [pkcs15-init] apdu.c:363:sc_single_transmit: called
+P:5503; T:0x140027374019968 16:10:07.081 [pkcs15-init] apdu.c:367:sc_single_transmit: CLA:0, INS:A4, P1:0, P2:0, data(2) 0x7ffc02f02700
+P:5503; T:0x140027374019968 16:10:07.081 [pkcs15-init] sm.c:133:sc_sm_single_transmit: called
+P:5503; T:0x140027374019968 16:10:07.081 [pkcs15-init] sm.c:134:sc_sm_single_transmit: SM_MODE:200
+P:5503; T:0x140027374019968 16:10:07.081 [pkcs15-init] card-epass2003.c:1578:epass2003_sm_get_wrapped_apdu: called
+P:5503; T:0x140027374019968 16:10:07.081 [pkcs15-init] card-epass2003.c:1288:epass2003_sm_wrap_apdu: called
+P:5503; T:0x140027374019968 16:10:07.081 [pkcs15-init] card-epass2003.c:1618:epass2003_sm_get_wrapped_apdu: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.082 [pkcs15-init] apdu.c:550:sc_transmit_apdu: called
+P:5503; T:0x140027374019968 16:10:07.082 [pkcs15-init] card.c:466:sc_lock: called
+P:5503; T:0x140027374019968 16:10:07.082 [pkcs15-init] card.c:505:sc_lock: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.082 [pkcs15-init] apdu.c:515:sc_transmit: called
+P:5503; T:0x140027374019968 16:10:07.082 [pkcs15-init] apdu.c:363:sc_single_transmit: called
+P:5503; T:0x140027374019968 16:10:07.082 [pkcs15-init] apdu.c:367:sc_single_transmit: CLA:C, INS:A4, P1:0, P2:0, data(32) 0x56533fd42690
+P:5503; T:0x140027374019968 16:10:07.082 [pkcs15-init] reader-pcsc.c:336:pcsc_transmit: reader 'FT ePass2003Auto 00 00'
+P:5503; T:0x140027374019968 16:10:07.082 [pkcs15-init] reader-pcsc.c:337:pcsc_transmit: 
+Outgoing APDU (38 bytes):
+0C A4 00 00 20 87 11 01 C5 CA D1 EC 00 1B 5E 1C .... .........^.
+78 8F E7 62 77 98 D5 52 97 01 00 8E 08 61 7C 16 x..bw..R.....a|.
+48 00 9C 30 CC 00                               H..0..
+
+P:5503; T:0x140027374019968 16:10:07.082 [pkcs15-init] reader-pcsc.c:249:pcsc_internal_transmit: called
+P:5503; T:0x140027374019968 16:10:07.097 [pkcs15-init] reader-pcsc.c:346:pcsc_transmit: 
+Incoming APDU (67 bytes):
+87 31 01 05 34 37 1F 4B B3 1B 6D 93 C8 16 F3 39 .1..47.K..m....9
+DD 80 4B 06 B9 11 B9 87 88 9D 2E 34 41 A5 E4 4C ..K........4A..L
+A4 EB 90 F5 46 DF D4 A4 A6 9A F3 5D FC 7F 99 11 ....F......]....
+FB 8A E8 99 02 90 00 8E 08 62 13 01 9D C3 12 DA .........b......
+7A 90 00                                        z..
+
+P:5503; T:0x140027374019968 16:10:07.097 [pkcs15-init] apdu.c:382:sc_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.097 [pkcs15-init] apdu.c:539:sc_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.097 [pkcs15-init] card.c:515:sc_unlock: called
+P:5503; T:0x140027374019968 16:10:07.097 [pkcs15-init] card-epass2003.c:1545:epass2003_sm_free_wrapped_apdu: called
+P:5503; T:0x140027374019968 16:10:07.097 [pkcs15-init] card-epass2003.c:1506:epass2003_sm_unwrap_apdu: called
+P:5503; T:0x140027374019968 16:10:07.097 [pkcs15-init] card-epass2003.c:257:epass2003_check_sw: (null)
+P:5503; T:0x140027374019968 16:10:07.097 [pkcs15-init] card-epass2003.c:1531:epass2003_sm_unwrap_apdu: unwrapped APDU: resplen 40, SW 9000
+P:5503; T:0x140027374019968 16:10:07.097 [pkcs15-init] card-epass2003.c:1534:epass2003_sm_unwrap_apdu: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.097 [pkcs15-init] card-epass2003.c:1566:epass2003_sm_free_wrapped_apdu: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.097 [pkcs15-init] sm.c:173:sc_sm_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.097 [pkcs15-init] apdu.c:374:sc_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.097 [pkcs15-init] apdu.c:539:sc_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.097 [pkcs15-init] card.c:515:sc_unlock: called
+P:5503; T:0x140027374019968 16:10:07.097 [pkcs15-init] card-epass2003.c:257:epass2003_check_sw: (null)
+P:5503; T:0x140027374019968 16:10:07.097 [pkcs15-init] card-epass2003.c:2283:epass2003_process_fci: processing FCI bytes
+P:5503; T:0x140027374019968 16:10:07.097 [pkcs15-init] card-epass2003.c:2287:epass2003_process_fci:   file identifier: 0x3F00
+P:5503; T:0x140027374019968 16:10:07.097 [pkcs15-init] card-epass2003.c:2353:epass2003_process_fci: type DF, EF structure 56
+P:5503; T:0x140027374019968 16:10:07.097 [pkcs15-init] card-epass2003.c:2362:epass2003_process_fci: 
+File name (14 bytes):
+65 6E 74 65 72 73 61 66 65 2D 66 69 70 73 entersafe-fips
+
+P:5503; T:0x140027374019968 16:10:07.098 [pkcs15-init] card-epass2003.c:2241:sec_attr_to_entry: called
+P:5503; T:0x140027374019968 16:10:07.098 [pkcs15-init] card-epass2003.c:2241:sec_attr_to_entry: called
+P:5503; T:0x140027374019968 16:10:07.098 [pkcs15-init] card-epass2003.c:2241:sec_attr_to_entry: called
+P:5503; T:0x140027374019968 16:10:07.098 [pkcs15-init] card-epass2003.c:1945:epass2003_select_fid: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.098 [pkcs15-init] apdu.c:550:sc_transmit_apdu: called
+P:5503; T:0x140027374019968 16:10:07.098 [pkcs15-init] card.c:466:sc_lock: called
+P:5503; T:0x140027374019968 16:10:07.098 [pkcs15-init] card.c:505:sc_lock: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.098 [pkcs15-init] apdu.c:515:sc_transmit: called
+P:5503; T:0x140027374019968 16:10:07.098 [pkcs15-init] apdu.c:363:sc_single_transmit: called
+P:5503; T:0x140027374019968 16:10:07.098 [pkcs15-init] apdu.c:367:sc_single_transmit: CLA:0, INS:A4, P1:0, P2:0, data(2) 0x7ffc02f02700
+P:5503; T:0x140027374019968 16:10:07.098 [pkcs15-init] sm.c:133:sc_sm_single_transmit: called
+P:5503; T:0x140027374019968 16:10:07.098 [pkcs15-init] sm.c:134:sc_sm_single_transmit: SM_MODE:200
+P:5503; T:0x140027374019968 16:10:07.098 [pkcs15-init] card-epass2003.c:1578:epass2003_sm_get_wrapped_apdu: called
+P:5503; T:0x140027374019968 16:10:07.098 [pkcs15-init] card-epass2003.c:1288:epass2003_sm_wrap_apdu: called
+P:5503; T:0x140027374019968 16:10:07.098 [pkcs15-init] card-epass2003.c:1618:epass2003_sm_get_wrapped_apdu: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.098 [pkcs15-init] apdu.c:550:sc_transmit_apdu: called
+P:5503; T:0x140027374019968 16:10:07.098 [pkcs15-init] card.c:466:sc_lock: called
+P:5503; T:0x140027374019968 16:10:07.098 [pkcs15-init] card.c:505:sc_lock: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.098 [pkcs15-init] apdu.c:515:sc_transmit: called
+P:5503; T:0x140027374019968 16:10:07.098 [pkcs15-init] apdu.c:363:sc_single_transmit: called
+P:5503; T:0x140027374019968 16:10:07.098 [pkcs15-init] apdu.c:367:sc_single_transmit: CLA:C, INS:A4, P1:0, P2:0, data(32) 0x56533fd42690
+P:5503; T:0x140027374019968 16:10:07.098 [pkcs15-init] reader-pcsc.c:336:pcsc_transmit: reader 'FT ePass2003Auto 00 00'
+P:5503; T:0x140027374019968 16:10:07.098 [pkcs15-init] reader-pcsc.c:337:pcsc_transmit: 
+Outgoing APDU (38 bytes):
+0C A4 00 00 20 87 11 01 07 A1 14 9D B3 B4 C7 E7 .... ...........
+04 55 93 F8 E7 79 2E 40 97 01 00 8E 08 8E 69 01 .U...y.@......i.
+9A 50 95 C2 00 00                               .P....
+
+P:5503; T:0x140027374019968 16:10:07.098 [pkcs15-init] reader-pcsc.c:249:pcsc_internal_transmit: called
+P:5503; T:0x140027374019968 16:10:07.113 [pkcs15-init] reader-pcsc.c:346:pcsc_transmit: 
+Incoming APDU (67 bytes):
+87 31 01 D6 7C 8F B0 38 9F 59 45 81 E8 E5 F7 4D .1..|..8.YE....M
+5C 35 03 5F D6 1E 7E 3B B5 EE 70 A4 44 40 4D 01 \5._..~;..p.D@M.
+96 5A 59 18 AC 2F 59 C0 B4 42 42 3C 04 33 B9 01 .ZY../Y..BB<.3..
+3E BA 82 99 02 90 00 8E 08 E9 93 BC F3 0E 84 22 >.............."
+D1 90 00                                        ...
+
+P:5503; T:0x140027374019968 16:10:07.114 [pkcs15-init] apdu.c:382:sc_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.114 [pkcs15-init] apdu.c:539:sc_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.114 [pkcs15-init] card.c:515:sc_unlock: called
+P:5503; T:0x140027374019968 16:10:07.114 [pkcs15-init] card-epass2003.c:1545:epass2003_sm_free_wrapped_apdu: called
+P:5503; T:0x140027374019968 16:10:07.114 [pkcs15-init] card-epass2003.c:1506:epass2003_sm_unwrap_apdu: called
+P:5503; T:0x140027374019968 16:10:07.114 [pkcs15-init] card-epass2003.c:257:epass2003_check_sw: (null)
+P:5503; T:0x140027374019968 16:10:07.114 [pkcs15-init] card-epass2003.c:1531:epass2003_sm_unwrap_apdu: unwrapped APDU: resplen 38, SW 9000
+P:5503; T:0x140027374019968 16:10:07.114 [pkcs15-init] card-epass2003.c:1534:epass2003_sm_unwrap_apdu: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.114 [pkcs15-init] card-epass2003.c:1566:epass2003_sm_free_wrapped_apdu: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.114 [pkcs15-init] sm.c:173:sc_sm_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.114 [pkcs15-init] apdu.c:374:sc_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.114 [pkcs15-init] apdu.c:539:sc_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.114 [pkcs15-init] card.c:515:sc_unlock: called
+P:5503; T:0x140027374019968 16:10:07.114 [pkcs15-init] card-epass2003.c:257:epass2003_check_sw: (null)
+P:5503; T:0x140027374019968 16:10:07.114 [pkcs15-init] card-epass2003.c:2283:epass2003_process_fci: processing FCI bytes
+P:5503; T:0x140027374019968 16:10:07.114 [pkcs15-init] card-epass2003.c:2287:epass2003_process_fci:   file identifier: 0x5015
+P:5503; T:0x140027374019968 16:10:07.114 [pkcs15-init] card-epass2003.c:2353:epass2003_process_fci: type DF, EF structure 56
+P:5503; T:0x140027374019968 16:10:07.114 [pkcs15-init] card-epass2003.c:2362:epass2003_process_fci: 
+File name (12 bytes):
+A0 00 00 00 63 50 4B 43 53 2D 31 35 ....cPKCS-15
+
+P:5503; T:0x140027374019968 16:10:07.114 [pkcs15-init] card-epass2003.c:2241:sec_attr_to_entry: called
+P:5503; T:0x140027374019968 16:10:07.114 [pkcs15-init] card-epass2003.c:2241:sec_attr_to_entry: called
+P:5503; T:0x140027374019968 16:10:07.114 [pkcs15-init] card-epass2003.c:2241:sec_attr_to_entry: called
+P:5503; T:0x140027374019968 16:10:07.114 [pkcs15-init] card-epass2003.c:1945:epass2003_select_fid: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.114 [pkcs15-init] apdu.c:550:sc_transmit_apdu: called
+P:5503; T:0x140027374019968 16:10:07.114 [pkcs15-init] card.c:466:sc_lock: called
+P:5503; T:0x140027374019968 16:10:07.114 [pkcs15-init] card.c:505:sc_lock: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.114 [pkcs15-init] apdu.c:515:sc_transmit: called
+P:5503; T:0x140027374019968 16:10:07.114 [pkcs15-init] apdu.c:363:sc_single_transmit: called
+P:5503; T:0x140027374019968 16:10:07.114 [pkcs15-init] apdu.c:367:sc_single_transmit: CLA:0, INS:A4, P1:0, P2:0, data(2) 0x7ffc02f02770
+P:5503; T:0x140027374019968 16:10:07.114 [pkcs15-init] sm.c:133:sc_sm_single_transmit: called
+P:5503; T:0x140027374019968 16:10:07.115 [pkcs15-init] sm.c:134:sc_sm_single_transmit: SM_MODE:200
+P:5503; T:0x140027374019968 16:10:07.115 [pkcs15-init] card-epass2003.c:1578:epass2003_sm_get_wrapped_apdu: called
+P:5503; T:0x140027374019968 16:10:07.115 [pkcs15-init] card-epass2003.c:1288:epass2003_sm_wrap_apdu: called
+P:5503; T:0x140027374019968 16:10:07.115 [pkcs15-init] card-epass2003.c:1618:epass2003_sm_get_wrapped_apdu: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.115 [pkcs15-init] apdu.c:550:sc_transmit_apdu: called
+P:5503; T:0x140027374019968 16:10:07.115 [pkcs15-init] card.c:466:sc_lock: called
+P:5503; T:0x140027374019968 16:10:07.115 [pkcs15-init] card.c:505:sc_lock: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.115 [pkcs15-init] apdu.c:515:sc_transmit: called
+P:5503; T:0x140027374019968 16:10:07.115 [pkcs15-init] apdu.c:363:sc_single_transmit: called
+P:5503; T:0x140027374019968 16:10:07.115 [pkcs15-init] apdu.c:367:sc_single_transmit: CLA:C, INS:A4, P1:0, P2:0, data(32) 0x56533fd42690
+P:5503; T:0x140027374019968 16:10:07.115 [pkcs15-init] reader-pcsc.c:336:pcsc_transmit: reader 'FT ePass2003Auto 00 00'
+P:5503; T:0x140027374019968 16:10:07.115 [pkcs15-init] reader-pcsc.c:337:pcsc_transmit: 
+Outgoing APDU (38 bytes):
+0C A4 00 00 20 87 11 01 24 5D 83 9E EF F3 5C 2E .... ...$]....\.
+44 3A 78 29 94 E7 0B E4 97 01 00 8E 08 08 28 D1 D:x)..........(.
+7D 40 E0 B4 72 00                               }@..r.
+
+P:5503; T:0x140027374019968 16:10:07.115 [pkcs15-init] reader-pcsc.c:249:pcsc_internal_transmit: called
+P:5503; T:0x140027374019968 16:10:07.127 [pkcs15-init] reader-pcsc.c:346:pcsc_transmit: 
+Incoming APDU (51 bytes):
+87 21 01 6B CB 4C 1B 43 E8 03 EB 2D 62 B9 EA 15 .!.k.L.C...-b...
+47 30 DF B6 AD A4 C3 78 E4 82 D9 10 FD 00 A2 4E G0.....x.......N
+5B 55 9A 99 02 90 00 8E 08 ED 46 2D 93 70 B1 46 [U........F-.p.F
+26 90 00                                        &..
+
+P:5503; T:0x140027374019968 16:10:07.127 [pkcs15-init] apdu.c:382:sc_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.127 [pkcs15-init] apdu.c:539:sc_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.127 [pkcs15-init] card.c:515:sc_unlock: called
+P:5503; T:0x140027374019968 16:10:07.127 [pkcs15-init] card-epass2003.c:1545:epass2003_sm_free_wrapped_apdu: called
+P:5503; T:0x140027374019968 16:10:07.127 [pkcs15-init] card-epass2003.c:1506:epass2003_sm_unwrap_apdu: called
+P:5503; T:0x140027374019968 16:10:07.127 [pkcs15-init] card-epass2003.c:257:epass2003_check_sw: (null)
+P:5503; T:0x140027374019968 16:10:07.127 [pkcs15-init] card-epass2003.c:1531:epass2003_sm_unwrap_apdu: unwrapped APDU: resplen 24, SW 9000
+P:5503; T:0x140027374019968 16:10:07.128 [pkcs15-init] card-epass2003.c:1534:epass2003_sm_unwrap_apdu: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.128 [pkcs15-init] card-epass2003.c:1566:epass2003_sm_free_wrapped_apdu: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.128 [pkcs15-init] sm.c:173:sc_sm_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.128 [pkcs15-init] apdu.c:374:sc_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.128 [pkcs15-init] apdu.c:539:sc_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.128 [pkcs15-init] card.c:515:sc_unlock: called
+P:5503; T:0x140027374019968 16:10:07.128 [pkcs15-init] card-epass2003.c:257:epass2003_check_sw: (null)
+P:5503; T:0x140027374019968 16:10:07.128 [pkcs15-init] card-epass2003.c:2283:epass2003_process_fci: processing FCI bytes
+P:5503; T:0x140027374019968 16:10:07.128 [pkcs15-init] card-epass2003.c:2287:epass2003_process_fci:   file identifier: 0x5031
+P:5503; T:0x140027374019968 16:10:07.128 [pkcs15-init] card-epass2003.c:2295:epass2003_process_fci:   bytes in file: 512
+P:5503; T:0x140027374019968 16:10:07.128 [pkcs15-init] card-epass2003.c:2353:epass2003_process_fci: type working EF, EF structure 1
+P:5503; T:0x140027374019968 16:10:07.128 [pkcs15-init] card-epass2003.c:2241:sec_attr_to_entry: called
+P:5503; T:0x140027374019968 16:10:07.128 [pkcs15-init] card-epass2003.c:2270:sec_attr_to_entry: found 2 entries 
+P:5503; T:0x140027374019968 16:10:07.128 [pkcs15-init] card-epass2003.c:2241:sec_attr_to_entry: called
+P:5503; T:0x140027374019968 16:10:07.128 [pkcs15-init] card-epass2003.c:2270:sec_attr_to_entry: found 2 entries 
+P:5503; T:0x140027374019968 16:10:07.128 [pkcs15-init] card-epass2003.c:2241:sec_attr_to_entry: called
+P:5503; T:0x140027374019968 16:10:07.128 [pkcs15-init] card-epass2003.c:2270:sec_attr_to_entry: found 2 entries 
+P:5503; T:0x140027374019968 16:10:07.128 [pkcs15-init] card-epass2003.c:1945:epass2003_select_fid: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.128 [pkcs15-init] card.c:871:sc_select_file: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.128 [pkcs15-init] card.c:615:sc_read_binary: called; 512 bytes at index 0
+P:5503; T:0x140027374019968 16:10:07.128 [pkcs15-init] card.c:466:sc_lock: called
+P:5503; T:0x140027374019968 16:10:07.128 [pkcs15-init] card.c:505:sc_lock: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.128 [pkcs15-init] apdu.c:550:sc_transmit_apdu: called
+P:5503; T:0x140027374019968 16:10:07.128 [pkcs15-init] card.c:466:sc_lock: called
+P:5503; T:0x140027374019968 16:10:07.128 [pkcs15-init] card.c:505:sc_lock: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.128 [pkcs15-init] apdu.c:515:sc_transmit: called
+P:5503; T:0x140027374019968 16:10:07.128 [pkcs15-init] apdu.c:363:sc_single_transmit: called
+P:5503; T:0x140027374019968 16:10:07.128 [pkcs15-init] apdu.c:367:sc_single_transmit: CLA:0, INS:B0, P1:0, P2:0, data(0) (nil)
+P:5503; T:0x140027374019968 16:10:07.128 [pkcs15-init] sm.c:133:sc_sm_single_transmit: called
+P:5503; T:0x140027374019968 16:10:07.128 [pkcs15-init] sm.c:134:sc_sm_single_transmit: SM_MODE:200
+P:5503; T:0x140027374019968 16:10:07.129 [pkcs15-init] card-epass2003.c:1578:epass2003_sm_get_wrapped_apdu: called
+P:5503; T:0x140027374019968 16:10:07.129 [pkcs15-init] card-epass2003.c:1288:epass2003_sm_wrap_apdu: called
+P:5503; T:0x140027374019968 16:10:07.129 [pkcs15-init] card-epass2003.c:1618:epass2003_sm_get_wrapped_apdu: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.129 [pkcs15-init] apdu.c:550:sc_transmit_apdu: called
+P:5503; T:0x140027374019968 16:10:07.129 [pkcs15-init] card.c:466:sc_lock: called
+P:5503; T:0x140027374019968 16:10:07.129 [pkcs15-init] card.c:505:sc_lock: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.129 [pkcs15-init] apdu.c:515:sc_transmit: called
+P:5503; T:0x140027374019968 16:10:07.129 [pkcs15-init] apdu.c:363:sc_single_transmit: called
+P:5503; T:0x140027374019968 16:10:07.129 [pkcs15-init] apdu.c:367:sc_single_transmit: CLA:C, INS:B0, P1:0, P2:0, data(14) 0x56533fd42690
+P:5503; T:0x140027374019968 16:10:07.129 [pkcs15-init] reader-pcsc.c:336:pcsc_transmit: reader 'FT ePass2003Auto 00 00'
+P:5503; T:0x140027374019968 16:10:07.129 [pkcs15-init] reader-pcsc.c:337:pcsc_transmit: 
+Outgoing APDU (23 bytes):
+0C B0 00 00 00 00 0E 97 02 00 D8 8E 08 9B 8B 75 ...............u
+CA 8E 4D 52 F3 00 D8                            ..MR...
+
+P:5503; T:0x140027374019968 16:10:07.129 [pkcs15-init] reader-pcsc.c:249:pcsc_internal_transmit: called
+P:5503; T:0x140027374019968 16:10:07.168 [pkcs15-init] reader-pcsc.c:346:pcsc_transmit: 
+Incoming APDU (244 bytes):
+87 81 E1 01 60 42 E8 6B A9 97 9C 24 C8 8C E3 67 ....`B.k...$...g
+BA 76 D7 B3 35 18 4E FA 58 59 60 05 E5 8B 04 76 .v..5.N.XY`....v
+BA 9D DA 49 E9 F8 D1 F7 25 A7 A3 1C 0D E6 A9 8E ...I....%.......
+BC CD B1 2B 5A 52 31 65 D2 7B 70 4F 07 53 2E 34 ...+ZR1e.{pO.S.4
+E7 6B 71 1E 0C 11 F3 74 03 88 A9 70 7C 26 8E B6 .kq....t...p|&..
+31 D0 CE 5E 17 C7 26 11 B3 51 F1 5B 2C 0C 43 79 1..^..&..Q.[,.Cy
+8F 56 4A 4D 97 EE 5E 1C 2E 20 34 5D A5 AD 5D 83 .VJM..^.. 4]..].
+5C 29 6E 9E A4 9A B3 CE 9E 92 1B 13 C1 4A 21 9B \)n..........J!.
+B9 88 90 2C E0 B5 84 46 8A F4 C0 FA 72 51 70 8C ...,...F....rQp.
+34 EA BB 87 53 1C F3 D4 ED A2 57 1C 81 51 21 77 4...S.....W..Q!w
+94 07 74 DB C6 2A A0 82 ED 34 FA DC 24 58 BC 62 ..t..*...4..$X.b
+0B 30 08 B5 06 FC 91 A5 EE C3 2A 4F DB 03 0B 46 .0........*O...F
+94 89 7B 16 1B A9 98 9D 72 C6 76 75 42 2B 51 26 ..{.....r.vuB+Q&
+44 98 3F 9D 76 83 22 4E 86 7F F2 A3 44 6A E8 D4 D.?.v."N....Dj..
+E6 84 13 39 99 02 90 00 8E 08 2D 9E 1A CD C4 69 ...9......-....i
+0C 97 90 00                                     ....
+
+P:5503; T:0x140027374019968 16:10:07.168 [pkcs15-init] apdu.c:382:sc_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.169 [pkcs15-init] apdu.c:539:sc_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.169 [pkcs15-init] card.c:515:sc_unlock: called
+P:5503; T:0x140027374019968 16:10:07.169 [pkcs15-init] card-epass2003.c:1545:epass2003_sm_free_wrapped_apdu: called
+P:5503; T:0x140027374019968 16:10:07.169 [pkcs15-init] card-epass2003.c:1506:epass2003_sm_unwrap_apdu: called
+P:5503; T:0x140027374019968 16:10:07.169 [pkcs15-init] card-epass2003.c:257:epass2003_check_sw: (null)
+P:5503; T:0x140027374019968 16:10:07.169 [pkcs15-init] card-epass2003.c:1531:epass2003_sm_unwrap_apdu: unwrapped APDU: resplen 216, SW 9000
+P:5503; T:0x140027374019968 16:10:07.169 [pkcs15-init] card-epass2003.c:1534:epass2003_sm_unwrap_apdu: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.169 [pkcs15-init] card-epass2003.c:1566:epass2003_sm_free_wrapped_apdu: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.169 [pkcs15-init] sm.c:173:sc_sm_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.169 [pkcs15-init] apdu.c:374:sc_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.169 [pkcs15-init] apdu.c:539:sc_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.169 [pkcs15-init] card.c:515:sc_unlock: called
+P:5503; T:0x140027374019968 16:10:07.169 [pkcs15-init] card-epass2003.c:257:epass2003_check_sw: (null)
+P:5503; T:0x140027374019968 16:10:07.169 [pkcs15-init] iso7816.c:164:iso7816_read_binary: returning with: 216
+P:5503; T:0x140027374019968 16:10:07.170 [pkcs15-init] apdu.c:550:sc_transmit_apdu: called
+P:5503; T:0x140027374019968 16:10:07.170 [pkcs15-init] card.c:466:sc_lock: called
+P:5503; T:0x140027374019968 16:10:07.170 [pkcs15-init] card.c:505:sc_lock: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.170 [pkcs15-init] apdu.c:515:sc_transmit: called
+P:5503; T:0x140027374019968 16:10:07.170 [pkcs15-init] apdu.c:363:sc_single_transmit: called
+P:5503; T:0x140027374019968 16:10:07.170 [pkcs15-init] apdu.c:367:sc_single_transmit: CLA:0, INS:B0, P1:0, P2:D8, data(0) (nil)
+P:5503; T:0x140027374019968 16:10:07.170 [pkcs15-init] sm.c:133:sc_sm_single_transmit: called
+P:5503; T:0x140027374019968 16:10:07.170 [pkcs15-init] sm.c:134:sc_sm_single_transmit: SM_MODE:200
+P:5503; T:0x140027374019968 16:10:07.170 [pkcs15-init] card-epass2003.c:1578:epass2003_sm_get_wrapped_apdu: called
+P:5503; T:0x140027374019968 16:10:07.170 [pkcs15-init] card-epass2003.c:1288:epass2003_sm_wrap_apdu: called
+P:5503; T:0x140027374019968 16:10:07.170 [pkcs15-init] card-epass2003.c:1618:epass2003_sm_get_wrapped_apdu: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.170 [pkcs15-init] apdu.c:550:sc_transmit_apdu: called
+P:5503; T:0x140027374019968 16:10:07.170 [pkcs15-init] card.c:466:sc_lock: called
+P:5503; T:0x140027374019968 16:10:07.170 [pkcs15-init] card.c:505:sc_lock: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.170 [pkcs15-init] apdu.c:515:sc_transmit: called
+P:5503; T:0x140027374019968 16:10:07.170 [pkcs15-init] apdu.c:363:sc_single_transmit: called
+P:5503; T:0x140027374019968 16:10:07.170 [pkcs15-init] apdu.c:367:sc_single_transmit: CLA:C, INS:B0, P1:0, P2:D8, data(14) 0x56533fd42690
+P:5503; T:0x140027374019968 16:10:07.170 [pkcs15-init] reader-pcsc.c:336:pcsc_transmit: reader 'FT ePass2003Auto 00 00'
+P:5503; T:0x140027374019968 16:10:07.171 [pkcs15-init] reader-pcsc.c:337:pcsc_transmit: 
+Outgoing APDU (23 bytes):
+0C B0 00 D8 00 00 0E 97 02 00 D8 8E 08 5C 50 03 .............\P.
+9B 24 6F EF 0D 00 D8                            .$o....
+
+P:5503; T:0x140027374019968 16:10:07.171 [pkcs15-init] reader-pcsc.c:249:pcsc_internal_transmit: called
+P:5503; T:0x140027374019968 16:10:07.210 [pkcs15-init] reader-pcsc.c:346:pcsc_transmit: 
+Incoming APDU (244 bytes):
+87 81 E1 01 60 42 E8 6B A9 97 9C 24 C8 8C E3 67 ....`B.k...$...g
+BA 76 D7 B3 35 18 4E FA 58 59 60 05 E5 8B 04 76 .v..5.N.XY`....v
+BA 9D DA 49 E9 F8 D1 F7 25 A7 A3 1C 0D E6 A9 8E ...I....%.......
+BC CD B1 2B 5A 52 31 65 D2 7B 70 4F 07 53 2E 34 ...+ZR1e.{pO.S.4
+E7 6B 71 1E 0C 11 F3 74 03 88 A9 70 7C 26 8E B6 .kq....t...p|&..
+31 D0 CE 5E 17 C7 26 11 B3 51 F1 5B 2C 0C 43 79 1..^..&..Q.[,.Cy
+8F 56 4A 4D 97 EE 5E 1C 2E 20 34 5D A5 AD 5D 83 .VJM..^.. 4]..].
+5C 29 6E 9E A4 9A B3 CE 9E 92 1B 13 C1 4A 21 9B \)n..........J!.
+B9 88 90 2C E0 B5 84 46 8A F4 C0 FA 72 51 70 8C ...,...F....rQp.
+34 EA BB 87 53 1C F3 D4 ED A2 57 1C 81 51 21 77 4...S.....W..Q!w
+94 07 74 DB C6 2A A0 82 ED 34 FA DC 24 58 BC 62 ..t..*...4..$X.b
+0B 30 08 B5 06 FC 91 A5 EE C3 2A 4F DB 03 0B 46 .0........*O...F
+94 89 7B 16 1B A9 98 9D 72 C6 76 75 42 2B 51 26 ..{.....r.vuB+Q&
+44 98 3F 9D 76 83 22 4E 86 7F F2 A3 44 6A E8 D4 D.?.v."N....Dj..
+E6 84 13 39 99 02 90 00 8E 08 EC 11 94 FC 69 0F ...9..........i.
+A3 CF 90 00                                     ....
+
+P:5503; T:0x140027374019968 16:10:07.210 [pkcs15-init] apdu.c:382:sc_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.210 [pkcs15-init] apdu.c:539:sc_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.210 [pkcs15-init] card.c:515:sc_unlock: called
+P:5503; T:0x140027374019968 16:10:07.210 [pkcs15-init] card-epass2003.c:1545:epass2003_sm_free_wrapped_apdu: called
+P:5503; T:0x140027374019968 16:10:07.210 [pkcs15-init] card-epass2003.c:1506:epass2003_sm_unwrap_apdu: called
+P:5503; T:0x140027374019968 16:10:07.210 [pkcs15-init] card-epass2003.c:257:epass2003_check_sw: (null)
+P:5503; T:0x140027374019968 16:10:07.210 [pkcs15-init] card-epass2003.c:1531:epass2003_sm_unwrap_apdu: unwrapped APDU: resplen 216, SW 9000
+P:5503; T:0x140027374019968 16:10:07.210 [pkcs15-init] card-epass2003.c:1534:epass2003_sm_unwrap_apdu: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.210 [pkcs15-init] card-epass2003.c:1566:epass2003_sm_free_wrapped_apdu: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.210 [pkcs15-init] sm.c:173:sc_sm_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.211 [pkcs15-init] apdu.c:374:sc_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.211 [pkcs15-init] apdu.c:539:sc_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.211 [pkcs15-init] card.c:515:sc_unlock: called
+P:5503; T:0x140027374019968 16:10:07.211 [pkcs15-init] card-epass2003.c:257:epass2003_check_sw: (null)
+P:5503; T:0x140027374019968 16:10:07.211 [pkcs15-init] iso7816.c:164:iso7816_read_binary: returning with: 216
+P:5503; T:0x140027374019968 16:10:07.211 [pkcs15-init] apdu.c:550:sc_transmit_apdu: called
+P:5503; T:0x140027374019968 16:10:07.211 [pkcs15-init] card.c:466:sc_lock: called
+P:5503; T:0x140027374019968 16:10:07.211 [pkcs15-init] card.c:505:sc_lock: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.211 [pkcs15-init] apdu.c:515:sc_transmit: called
+P:5503; T:0x140027374019968 16:10:07.211 [pkcs15-init] apdu.c:363:sc_single_transmit: called
+P:5503; T:0x140027374019968 16:10:07.211 [pkcs15-init] apdu.c:367:sc_single_transmit: CLA:0, INS:B0, P1:1, P2:B0, data(0) (nil)
+P:5503; T:0x140027374019968 16:10:07.211 [pkcs15-init] sm.c:133:sc_sm_single_transmit: called
+P:5503; T:0x140027374019968 16:10:07.211 [pkcs15-init] sm.c:134:sc_sm_single_transmit: SM_MODE:200
+P:5503; T:0x140027374019968 16:10:07.211 [pkcs15-init] card-epass2003.c:1578:epass2003_sm_get_wrapped_apdu: called
+P:5503; T:0x140027374019968 16:10:07.212 [pkcs15-init] card-epass2003.c:1288:epass2003_sm_wrap_apdu: called
+P:5503; T:0x140027374019968 16:10:07.212 [pkcs15-init] card-epass2003.c:1618:epass2003_sm_get_wrapped_apdu: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.212 [pkcs15-init] apdu.c:550:sc_transmit_apdu: called
+P:5503; T:0x140027374019968 16:10:07.212 [pkcs15-init] card.c:466:sc_lock: called
+P:5503; T:0x140027374019968 16:10:07.212 [pkcs15-init] card.c:505:sc_lock: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.212 [pkcs15-init] apdu.c:515:sc_transmit: called
+P:5503; T:0x140027374019968 16:10:07.212 [pkcs15-init] apdu.c:363:sc_single_transmit: called
+P:5503; T:0x140027374019968 16:10:07.212 [pkcs15-init] apdu.c:367:sc_single_transmit: CLA:C, INS:B0, P1:1, P2:B0, data(13) 0x56533fd42690
+P:5503; T:0x140027374019968 16:10:07.212 [pkcs15-init] reader-pcsc.c:336:pcsc_transmit: reader 'FT ePass2003Auto 00 00'
+P:5503; T:0x140027374019968 16:10:07.212 [pkcs15-init] reader-pcsc.c:337:pcsc_transmit: 
+Outgoing APDU (19 bytes):
+0C B0 01 B0 0D 97 01 50 8E 08 2A 12 6B EE 1F EF .......P..*.k...
+EE D5 50                                        ..P
+
+P:5503; T:0x140027374019968 16:10:07.212 [pkcs15-init] reader-pcsc.c:249:pcsc_internal_transmit: called
+P:5503; T:0x140027374019968 16:10:07.232 [pkcs15-init] reader-pcsc.c:346:pcsc_transmit: 
+Incoming APDU (115 bytes):
+87 61 01 60 42 E8 6B A9 97 9C 24 C8 8C E3 67 BA .a.`B.k...$...g.
+76 D7 B3 35 18 4E FA 58 59 60 05 E5 8B 04 76 BA v..5.N.XY`....v.
+9D DA 49 E9 F8 D1 F7 25 A7 A3 1C 0D E6 A9 8E BC ..I....%........
+CD B1 2B 5A 52 31 65 D2 7B 70 4F 07 53 2E 34 E7 ..+ZR1e.{pO.S.4.
+6B 71 1E 0C 11 F3 74 03 88 A9 70 7C 26 8E B6 31 kq....t...p|&..1
+D0 CE 5E E7 ED 6E 86 33 C7 86 1E 87 7B AF 62 B8 ..^..n.3....{.b.
+9E 14 53 99 02 90 00 8E 08 E9 46 3C 44 A5 FF 7F ..S.......F<D...
+EC 90 00                                        ...
+
+P:5503; T:0x140027374019968 16:10:07.232 [pkcs15-init] apdu.c:382:sc_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.232 [pkcs15-init] apdu.c:539:sc_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.232 [pkcs15-init] card.c:515:sc_unlock: called
+P:5503; T:0x140027374019968 16:10:07.232 [pkcs15-init] card-epass2003.c:1545:epass2003_sm_free_wrapped_apdu: called
+P:5503; T:0x140027374019968 16:10:07.232 [pkcs15-init] card-epass2003.c:1506:epass2003_sm_unwrap_apdu: called
+P:5503; T:0x140027374019968 16:10:07.232 [pkcs15-init] card-epass2003.c:257:epass2003_check_sw: (null)
+P:5503; T:0x140027374019968 16:10:07.232 [pkcs15-init] card-epass2003.c:1531:epass2003_sm_unwrap_apdu: unwrapped APDU: resplen 80, SW 9000
+P:5503; T:0x140027374019968 16:10:07.232 [pkcs15-init] card-epass2003.c:1534:epass2003_sm_unwrap_apdu: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.233 [pkcs15-init] card-epass2003.c:1566:epass2003_sm_free_wrapped_apdu: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.233 [pkcs15-init] sm.c:173:sc_sm_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.233 [pkcs15-init] apdu.c:374:sc_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.233 [pkcs15-init] apdu.c:539:sc_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.233 [pkcs15-init] card.c:515:sc_unlock: called
+P:5503; T:0x140027374019968 16:10:07.233 [pkcs15-init] card-epass2003.c:257:epass2003_check_sw: (null)
+P:5503; T:0x140027374019968 16:10:07.233 [pkcs15-init] iso7816.c:164:iso7816_read_binary: returning with: 80
+P:5503; T:0x140027374019968 16:10:07.233 [pkcs15-init] card.c:515:sc_unlock: called
+P:5503; T:0x140027374019968 16:10:07.233 [pkcs15-init] card.c:664:sc_read_binary: returning with: 512
+P:5503; T:0x140027374019968 16:10:07.233 [pkcs15-init] pkcs15.c:1114:sc_pkcs15_bind_internal: The following DFs were found:
+P:5503; T:0x140027374019968 16:10:07.233 [pkcs15-init] pkcs15.c:1126:sc_pkcs15_bind_internal: absolute path to EF(TokenInfo) 3f0050155032
+P:5503; T:0x140027374019968 16:10:07.233 [pkcs15-init] card.c:836:sc_select_file: called; type=2, path=3f0050155032
+P:5503; T:0x140027374019968 16:10:07.233 [pkcs15-init] card-epass2003.c:2013:epass2003_select_file: called
+P:5503; T:0x140027374019968 16:10:07.234 [pkcs15-init] apdu.c:550:sc_transmit_apdu: called
+P:5503; T:0x140027374019968 16:10:07.234 [pkcs15-init] card.c:466:sc_lock: called
+P:5503; T:0x140027374019968 16:10:07.234 [pkcs15-init] card.c:505:sc_lock: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.234 [pkcs15-init] apdu.c:515:sc_transmit: called
+P:5503; T:0x140027374019968 16:10:07.234 [pkcs15-init] apdu.c:363:sc_single_transmit: called
+P:5503; T:0x140027374019968 16:10:07.234 [pkcs15-init] apdu.c:367:sc_single_transmit: CLA:0, INS:A4, P1:0, P2:0, data(2) 0x7ffc02f02700
+P:5503; T:0x140027374019968 16:10:07.234 [pkcs15-init] sm.c:133:sc_sm_single_transmit: called
+P:5503; T:0x140027374019968 16:10:07.234 [pkcs15-init] sm.c:134:sc_sm_single_transmit: SM_MODE:200
+P:5503; T:0x140027374019968 16:10:07.234 [pkcs15-init] card-epass2003.c:1578:epass2003_sm_get_wrapped_apdu: called
+P:5503; T:0x140027374019968 16:10:07.234 [pkcs15-init] card-epass2003.c:1288:epass2003_sm_wrap_apdu: called
+P:5503; T:0x140027374019968 16:10:07.234 [pkcs15-init] card-epass2003.c:1618:epass2003_sm_get_wrapped_apdu: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.234 [pkcs15-init] apdu.c:550:sc_transmit_apdu: called
+P:5503; T:0x140027374019968 16:10:07.234 [pkcs15-init] card.c:466:sc_lock: called
+P:5503; T:0x140027374019968 16:10:07.234 [pkcs15-init] card.c:505:sc_lock: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.235 [pkcs15-init] apdu.c:515:sc_transmit: called
+P:5503; T:0x140027374019968 16:10:07.235 [pkcs15-init] apdu.c:363:sc_single_transmit: called
+P:5503; T:0x140027374019968 16:10:07.235 [pkcs15-init] apdu.c:367:sc_single_transmit: CLA:C, INS:A4, P1:0, P2:0, data(32) 0x56533fd42690
+P:5503; T:0x140027374019968 16:10:07.235 [pkcs15-init] reader-pcsc.c:336:pcsc_transmit: reader 'FT ePass2003Auto 00 00'
+P:5503; T:0x140027374019968 16:10:07.235 [pkcs15-init] reader-pcsc.c:337:pcsc_transmit: 
+Outgoing APDU (38 bytes):
+0C A4 00 00 20 87 11 01 C5 CA D1 EC 00 1B 5E 1C .... .........^.
+78 8F E7 62 77 98 D5 52 97 01 00 8E 08 78 37 E4 x..bw..R.....x7.
+54 BD 3F 6C 61 00                               T.?la.
+
+P:5503; T:0x140027374019968 16:10:07.235 [pkcs15-init] reader-pcsc.c:249:pcsc_internal_transmit: called
+P:5503; T:0x140027374019968 16:10:07.250 [pkcs15-init] reader-pcsc.c:346:pcsc_transmit: 
+Incoming APDU (67 bytes):
+87 31 01 05 34 37 1F 4B B3 1B 6D 93 C8 16 F3 39 .1..47.K..m....9
+DD 80 4B 06 B9 11 B9 87 88 9D 2E 34 41 A5 E4 4C ..K........4A..L
+A4 EB 90 F5 46 DF D4 A4 A6 9A F3 5D FC 7F 99 11 ....F......]....
+FB 8A E8 99 02 90 00 8E 08 25 9E E4 C0 5F 6F 32 .........%..._o2
+10 90 00                                        ...
+
+P:5503; T:0x140027374019968 16:10:07.250 [pkcs15-init] apdu.c:382:sc_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.250 [pkcs15-init] apdu.c:539:sc_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.250 [pkcs15-init] card.c:515:sc_unlock: called
+P:5503; T:0x140027374019968 16:10:07.250 [pkcs15-init] card-epass2003.c:1545:epass2003_sm_free_wrapped_apdu: called
+P:5503; T:0x140027374019968 16:10:07.250 [pkcs15-init] card-epass2003.c:1506:epass2003_sm_unwrap_apdu: called
+P:5503; T:0x140027374019968 16:10:07.250 [pkcs15-init] card-epass2003.c:257:epass2003_check_sw: (null)
+P:5503; T:0x140027374019968 16:10:07.251 [pkcs15-init] card-epass2003.c:1531:epass2003_sm_unwrap_apdu: unwrapped APDU: resplen 40, SW 9000
+P:5503; T:0x140027374019968 16:10:07.251 [pkcs15-init] card-epass2003.c:1534:epass2003_sm_unwrap_apdu: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.251 [pkcs15-init] card-epass2003.c:1566:epass2003_sm_free_wrapped_apdu: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.251 [pkcs15-init] sm.c:173:sc_sm_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.251 [pkcs15-init] apdu.c:374:sc_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.251 [pkcs15-init] apdu.c:539:sc_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.251 [pkcs15-init] card.c:515:sc_unlock: called
+P:5503; T:0x140027374019968 16:10:07.251 [pkcs15-init] card-epass2003.c:257:epass2003_check_sw: (null)
+P:5503; T:0x140027374019968 16:10:07.251 [pkcs15-init] card-epass2003.c:2283:epass2003_process_fci: processing FCI bytes
+P:5503; T:0x140027374019968 16:10:07.251 [pkcs15-init] card-epass2003.c:2287:epass2003_process_fci:   file identifier: 0x3F00
+P:5503; T:0x140027374019968 16:10:07.251 [pkcs15-init] card-epass2003.c:2353:epass2003_process_fci: type DF, EF structure 56
+P:5503; T:0x140027374019968 16:10:07.251 [pkcs15-init] card-epass2003.c:2362:epass2003_process_fci: 
+File name (14 bytes):
+65 6E 74 65 72 73 61 66 65 2D 66 69 70 73 entersafe-fips
+
+P:5503; T:0x140027374019968 16:10:07.251 [pkcs15-init] card-epass2003.c:2241:sec_attr_to_entry: called
+P:5503; T:0x140027374019968 16:10:07.251 [pkcs15-init] card-epass2003.c:2241:sec_attr_to_entry: called
+P:5503; T:0x140027374019968 16:10:07.251 [pkcs15-init] card-epass2003.c:2241:sec_attr_to_entry: called
+P:5503; T:0x140027374019968 16:10:07.252 [pkcs15-init] card-epass2003.c:1945:epass2003_select_fid: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.252 [pkcs15-init] apdu.c:550:sc_transmit_apdu: called
+P:5503; T:0x140027374019968 16:10:07.252 [pkcs15-init] card.c:466:sc_lock: called
+P:5503; T:0x140027374019968 16:10:07.252 [pkcs15-init] card.c:505:sc_lock: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.252 [pkcs15-init] apdu.c:515:sc_transmit: called
+P:5503; T:0x140027374019968 16:10:07.252 [pkcs15-init] apdu.c:363:sc_single_transmit: called
+P:5503; T:0x140027374019968 16:10:07.252 [pkcs15-init] apdu.c:367:sc_single_transmit: CLA:0, INS:A4, P1:0, P2:0, data(2) 0x7ffc02f02700
+P:5503; T:0x140027374019968 16:10:07.252 [pkcs15-init] sm.c:133:sc_sm_single_transmit: called
+P:5503; T:0x140027374019968 16:10:07.252 [pkcs15-init] sm.c:134:sc_sm_single_transmit: SM_MODE:200
+P:5503; T:0x140027374019968 16:10:07.252 [pkcs15-init] card-epass2003.c:1578:epass2003_sm_get_wrapped_apdu: called
+P:5503; T:0x140027374019968 16:10:07.252 [pkcs15-init] card-epass2003.c:1288:epass2003_sm_wrap_apdu: called
+P:5503; T:0x140027374019968 16:10:07.252 [pkcs15-init] card-epass2003.c:1618:epass2003_sm_get_wrapped_apdu: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.252 [pkcs15-init] apdu.c:550:sc_transmit_apdu: called
+P:5503; T:0x140027374019968 16:10:07.252 [pkcs15-init] card.c:466:sc_lock: called
+P:5503; T:0x140027374019968 16:10:07.253 [pkcs15-init] card.c:505:sc_lock: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.253 [pkcs15-init] apdu.c:515:sc_transmit: called
+P:5503; T:0x140027374019968 16:10:07.253 [pkcs15-init] apdu.c:363:sc_single_transmit: called
+P:5503; T:0x140027374019968 16:10:07.253 [pkcs15-init] apdu.c:367:sc_single_transmit: CLA:C, INS:A4, P1:0, P2:0, data(32) 0x56533fd42690
+P:5503; T:0x140027374019968 16:10:07.253 [pkcs15-init] reader-pcsc.c:336:pcsc_transmit: reader 'FT ePass2003Auto 00 00'
+P:5503; T:0x140027374019968 16:10:07.253 [pkcs15-init] reader-pcsc.c:337:pcsc_transmit: 
+Outgoing APDU (38 bytes):
+0C A4 00 00 20 87 11 01 07 A1 14 9D B3 B4 C7 E7 .... ...........
+04 55 93 F8 E7 79 2E 40 97 01 00 8E 08 ED 4F C8 .U...y.@......O.
+81 45 18 FB B7 00                               .E....
+
+P:5503; T:0x140027374019968 16:10:07.253 [pkcs15-init] reader-pcsc.c:249:pcsc_internal_transmit: called
+P:5503; T:0x140027374019968 16:10:07.268 [pkcs15-init] reader-pcsc.c:346:pcsc_transmit: 
+Incoming APDU (67 bytes):
+87 31 01 D6 7C 8F B0 38 9F 59 45 81 E8 E5 F7 4D .1..|..8.YE....M
+5C 35 03 5F D6 1E 7E 3B B5 EE 70 A4 44 40 4D 01 \5._..~;..p.D@M.
+96 5A 59 18 AC 2F 59 C0 B4 42 42 3C 04 33 B9 01 .ZY../Y..BB<.3..
+3E BA 82 99 02 90 00 8E 08 F6 3E 85 27 D8 D6 A1 >.........>.'...
+77 90 00                                        w..
+
+P:5503; T:0x140027374019968 16:10:07.268 [pkcs15-init] apdu.c:382:sc_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.268 [pkcs15-init] apdu.c:539:sc_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.268 [pkcs15-init] card.c:515:sc_unlock: called
+P:5503; T:0x140027374019968 16:10:07.268 [pkcs15-init] card-epass2003.c:1545:epass2003_sm_free_wrapped_apdu: called
+P:5503; T:0x140027374019968 16:10:07.269 [pkcs15-init] card-epass2003.c:1506:epass2003_sm_unwrap_apdu: called
+P:5503; T:0x140027374019968 16:10:07.269 [pkcs15-init] card-epass2003.c:257:epass2003_check_sw: (null)
+P:5503; T:0x140027374019968 16:10:07.269 [pkcs15-init] card-epass2003.c:1531:epass2003_sm_unwrap_apdu: unwrapped APDU: resplen 38, SW 9000
+P:5503; T:0x140027374019968 16:10:07.269 [pkcs15-init] card-epass2003.c:1534:epass2003_sm_unwrap_apdu: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.269 [pkcs15-init] card-epass2003.c:1566:epass2003_sm_free_wrapped_apdu: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.269 [pkcs15-init] sm.c:173:sc_sm_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.269 [pkcs15-init] apdu.c:374:sc_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.269 [pkcs15-init] apdu.c:539:sc_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.269 [pkcs15-init] card.c:515:sc_unlock: called
+P:5503; T:0x140027374019968 16:10:07.269 [pkcs15-init] card-epass2003.c:257:epass2003_check_sw: (null)
+P:5503; T:0x140027374019968 16:10:07.269 [pkcs15-init] card-epass2003.c:2283:epass2003_process_fci: processing FCI bytes
+P:5503; T:0x140027374019968 16:10:07.269 [pkcs15-init] card-epass2003.c:2287:epass2003_process_fci:   file identifier: 0x5015
+P:5503; T:0x140027374019968 16:10:07.269 [pkcs15-init] card-epass2003.c:2353:epass2003_process_fci: type DF, EF structure 56
+P:5503; T:0x140027374019968 16:10:07.270 [pkcs15-init] card-epass2003.c:2362:epass2003_process_fci: 
+File name (12 bytes):
+A0 00 00 00 63 50 4B 43 53 2D 31 35 ....cPKCS-15
+
+P:5503; T:0x140027374019968 16:10:07.270 [pkcs15-init] card-epass2003.c:2241:sec_attr_to_entry: called
+P:5503; T:0x140027374019968 16:10:07.270 [pkcs15-init] card-epass2003.c:2241:sec_attr_to_entry: called
+P:5503; T:0x140027374019968 16:10:07.270 [pkcs15-init] card-epass2003.c:2241:sec_attr_to_entry: called
+P:5503; T:0x140027374019968 16:10:07.270 [pkcs15-init] card-epass2003.c:1945:epass2003_select_fid: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.270 [pkcs15-init] apdu.c:550:sc_transmit_apdu: called
+P:5503; T:0x140027374019968 16:10:07.270 [pkcs15-init] card.c:466:sc_lock: called
+P:5503; T:0x140027374019968 16:10:07.270 [pkcs15-init] card.c:505:sc_lock: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.270 [pkcs15-init] apdu.c:515:sc_transmit: called
+P:5503; T:0x140027374019968 16:10:07.270 [pkcs15-init] apdu.c:363:sc_single_transmit: called
+P:5503; T:0x140027374019968 16:10:07.270 [pkcs15-init] apdu.c:367:sc_single_transmit: CLA:0, INS:A4, P1:0, P2:0, data(2) 0x7ffc02f02770
+P:5503; T:0x140027374019968 16:10:07.270 [pkcs15-init] sm.c:133:sc_sm_single_transmit: called
+P:5503; T:0x140027374019968 16:10:07.270 [pkcs15-init] sm.c:134:sc_sm_single_transmit: SM_MODE:200
+P:5503; T:0x140027374019968 16:10:07.270 [pkcs15-init] card-epass2003.c:1578:epass2003_sm_get_wrapped_apdu: called
+P:5503; T:0x140027374019968 16:10:07.270 [pkcs15-init] card-epass2003.c:1288:epass2003_sm_wrap_apdu: called
+P:5503; T:0x140027374019968 16:10:07.271 [pkcs15-init] card-epass2003.c:1618:epass2003_sm_get_wrapped_apdu: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.271 [pkcs15-init] apdu.c:550:sc_transmit_apdu: called
+P:5503; T:0x140027374019968 16:10:07.271 [pkcs15-init] card.c:466:sc_lock: called
+P:5503; T:0x140027374019968 16:10:07.271 [pkcs15-init] card.c:505:sc_lock: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.271 [pkcs15-init] apdu.c:515:sc_transmit: called
+P:5503; T:0x140027374019968 16:10:07.271 [pkcs15-init] apdu.c:363:sc_single_transmit: called
+P:5503; T:0x140027374019968 16:10:07.271 [pkcs15-init] apdu.c:367:sc_single_transmit: CLA:C, INS:A4, P1:0, P2:0, data(32) 0x56533fd42690
+P:5503; T:0x140027374019968 16:10:07.271 [pkcs15-init] reader-pcsc.c:336:pcsc_transmit: reader 'FT ePass2003Auto 00 00'
+P:5503; T:0x140027374019968 16:10:07.271 [pkcs15-init] reader-pcsc.c:337:pcsc_transmit: 
+Outgoing APDU (38 bytes):
+0C A4 00 00 20 87 11 01 C2 8C 79 EB 39 6D 68 BC .... .....y.9mh.
+89 E9 E4 61 56 CF D3 09 97 01 00 8E 08 7B 66 C5 ...aV........{f.
+4F 4A 02 7D 2E 00                               OJ.}..
+
+P:5503; T:0x140027374019968 16:10:07.271 [pkcs15-init] reader-pcsc.c:249:pcsc_internal_transmit: called
+P:5503; T:0x140027374019968 16:10:07.283 [pkcs15-init] reader-pcsc.c:346:pcsc_transmit: 
+Incoming APDU (51 bytes):
+87 21 01 8B BF 55 5E 8C 48 1B 4A 2F A5 DA 43 26 .!...U^.H.J/..C&
+B0 AF 19 55 66 03 5E AA 9B 4E B6 41 61 AE CD 3E ...Uf.^..N.Aa..>
+86 DD C1 99 02 90 00 8E 08 7F C2 DA FA 7D 31 CA .............}1.
+EA 90 00                                        ...
+
+P:5503; T:0x140027374019968 16:10:07.284 [pkcs15-init] apdu.c:382:sc_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.284 [pkcs15-init] apdu.c:539:sc_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.284 [pkcs15-init] card.c:515:sc_unlock: called
+P:5503; T:0x140027374019968 16:10:07.284 [pkcs15-init] card-epass2003.c:1545:epass2003_sm_free_wrapped_apdu: called
+P:5503; T:0x140027374019968 16:10:07.284 [pkcs15-init] card-epass2003.c:1506:epass2003_sm_unwrap_apdu: called
+P:5503; T:0x140027374019968 16:10:07.284 [pkcs15-init] card-epass2003.c:257:epass2003_check_sw: (null)
+P:5503; T:0x140027374019968 16:10:07.284 [pkcs15-init] card-epass2003.c:1531:epass2003_sm_unwrap_apdu: unwrapped APDU: resplen 24, SW 9000
+P:5503; T:0x140027374019968 16:10:07.284 [pkcs15-init] card-epass2003.c:1534:epass2003_sm_unwrap_apdu: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.284 [pkcs15-init] card-epass2003.c:1566:epass2003_sm_free_wrapped_apdu: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.284 [pkcs15-init] sm.c:173:sc_sm_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.284 [pkcs15-init] apdu.c:374:sc_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.284 [pkcs15-init] apdu.c:539:sc_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.284 [pkcs15-init] card.c:515:sc_unlock: called
+P:5503; T:0x140027374019968 16:10:07.284 [pkcs15-init] card-epass2003.c:257:epass2003_check_sw: (null)
+P:5503; T:0x140027374019968 16:10:07.284 [pkcs15-init] card-epass2003.c:2283:epass2003_process_fci: processing FCI bytes
+P:5503; T:0x140027374019968 16:10:07.284 [pkcs15-init] card-epass2003.c:2287:epass2003_process_fci:   file identifier: 0x5032
+P:5503; T:0x140027374019968 16:10:07.284 [pkcs15-init] card-epass2003.c:2295:epass2003_process_fci:   bytes in file: 128
+P:5503; T:0x140027374019968 16:10:07.284 [pkcs15-init] card-epass2003.c:2353:epass2003_process_fci: type working EF, EF structure 1
+P:5503; T:0x140027374019968 16:10:07.284 [pkcs15-init] card-epass2003.c:2241:sec_attr_to_entry: called
+P:5503; T:0x140027374019968 16:10:07.284 [pkcs15-init] card-epass2003.c:2270:sec_attr_to_entry: found 2 entries 
+P:5503; T:0x140027374019968 16:10:07.284 [pkcs15-init] card-epass2003.c:2241:sec_attr_to_entry: called
+P:5503; T:0x140027374019968 16:10:07.284 [pkcs15-init] card-epass2003.c:2270:sec_attr_to_entry: found 2 entries 
+P:5503; T:0x140027374019968 16:10:07.285 [pkcs15-init] card-epass2003.c:2241:sec_attr_to_entry: called
+P:5503; T:0x140027374019968 16:10:07.285 [pkcs15-init] card-epass2003.c:2270:sec_attr_to_entry: found 2 entries 
+P:5503; T:0x140027374019968 16:10:07.285 [pkcs15-init] card-epass2003.c:1945:epass2003_select_fid: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.285 [pkcs15-init] card.c:871:sc_select_file: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.285 [pkcs15-init] card.c:615:sc_read_binary: called; 128 bytes at index 0
+P:5503; T:0x140027374019968 16:10:07.285 [pkcs15-init] card.c:466:sc_lock: called
+P:5503; T:0x140027374019968 16:10:07.285 [pkcs15-init] card.c:505:sc_lock: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.285 [pkcs15-init] apdu.c:550:sc_transmit_apdu: called
+P:5503; T:0x140027374019968 16:10:07.285 [pkcs15-init] card.c:466:sc_lock: called
+P:5503; T:0x140027374019968 16:10:07.285 [pkcs15-init] card.c:505:sc_lock: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.285 [pkcs15-init] apdu.c:515:sc_transmit: called
+P:5503; T:0x140027374019968 16:10:07.285 [pkcs15-init] apdu.c:363:sc_single_transmit: called
+P:5503; T:0x140027374019968 16:10:07.285 [pkcs15-init] apdu.c:367:sc_single_transmit: CLA:0, INS:B0, P1:0, P2:0, data(0) (nil)
+P:5503; T:0x140027374019968 16:10:07.285 [pkcs15-init] sm.c:133:sc_sm_single_transmit: called
+P:5503; T:0x140027374019968 16:10:07.285 [pkcs15-init] sm.c:134:sc_sm_single_transmit: SM_MODE:200
+P:5503; T:0x140027374019968 16:10:07.285 [pkcs15-init] card-epass2003.c:1578:epass2003_sm_get_wrapped_apdu: called
+P:5503; T:0x140027374019968 16:10:07.285 [pkcs15-init] card-epass2003.c:1288:epass2003_sm_wrap_apdu: called
+P:5503; T:0x140027374019968 16:10:07.285 [pkcs15-init] card-epass2003.c:1618:epass2003_sm_get_wrapped_apdu: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.286 [pkcs15-init] apdu.c:550:sc_transmit_apdu: called
+P:5503; T:0x140027374019968 16:10:07.286 [pkcs15-init] card.c:466:sc_lock: called
+P:5503; T:0x140027374019968 16:10:07.286 [pkcs15-init] card.c:505:sc_lock: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.286 [pkcs15-init] apdu.c:515:sc_transmit: called
+P:5503; T:0x140027374019968 16:10:07.286 [pkcs15-init] apdu.c:363:sc_single_transmit: called
+P:5503; T:0x140027374019968 16:10:07.286 [pkcs15-init] apdu.c:367:sc_single_transmit: CLA:C, INS:B0, P1:0, P2:0, data(14) 0x56533fd42690
+P:5503; T:0x140027374019968 16:10:07.286 [pkcs15-init] reader-pcsc.c:336:pcsc_transmit: reader 'FT ePass2003Auto 00 00'
+P:5503; T:0x140027374019968 16:10:07.286 [pkcs15-init] reader-pcsc.c:337:pcsc_transmit: 
+Outgoing APDU (23 bytes):
+0C B0 00 00 00 00 0E 97 02 00 80 8E 08 40 E1 8F .............@..
+A5 4B 4A D0 6C 00 80                            .KJ.l..
+
+P:5503; T:0x140027374019968 16:10:07.286 [pkcs15-init] reader-pcsc.c:249:pcsc_internal_transmit: called
+P:5503; T:0x140027374019968 16:10:07.313 [pkcs15-init] reader-pcsc.c:346:pcsc_transmit: 
+Incoming APDU (164 bytes):
+87 81 91 01 60 42 E8 6B A9 97 9C 24 C8 8C E3 67 ....`B.k...$...g
+BA 76 D7 B3 35 18 4E FA 58 59 60 05 E5 8B 04 76 .v..5.N.XY`....v
+BA 9D DA 49 E9 F8 D1 F7 25 A7 A3 1C 0D E6 A9 8E ...I....%.......
+BC CD B1 2B 5A 52 31 65 D2 7B 70 4F 07 53 2E 34 ...+ZR1e.{pO.S.4
+E7 6B 71 1E 0C 11 F3 74 03 88 A9 70 7C 26 8E B6 .kq....t...p|&..
+31 D0 CE 5E 17 C7 26 11 B3 51 F1 5B 2C 0C 43 79 1..^..&..Q.[,.Cy
+8F 56 4A 4D 97 EE 5E 1C 2E 20 34 5D A5 AD 5D 83 .VJM..^.. 4]..].
+5C 29 6E 9E A4 9A B3 CE 9E 92 1B 13 C1 4A 21 9B \)n..........J!.
+B9 88 90 2C D0 8D 0A F3 2D 93 8B 03 8D A8 DB 8F ...,....-.......
+F5 1E 3D 4C 99 02 90 00 8E 08 75 8F 6D 53 41 E7 ..=L......u.mSA.
+E0 CE 90 00                                     ....
+
+P:5503; T:0x140027374019968 16:10:07.313 [pkcs15-init] apdu.c:382:sc_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.313 [pkcs15-init] apdu.c:539:sc_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.313 [pkcs15-init] card.c:515:sc_unlock: called
+P:5503; T:0x140027374019968 16:10:07.313 [pkcs15-init] card-epass2003.c:1545:epass2003_sm_free_wrapped_apdu: called
+P:5503; T:0x140027374019968 16:10:07.313 [pkcs15-init] card-epass2003.c:1506:epass2003_sm_unwrap_apdu: called
+P:5503; T:0x140027374019968 16:10:07.313 [pkcs15-init] card-epass2003.c:257:epass2003_check_sw: (null)
+P:5503; T:0x140027374019968 16:10:07.313 [pkcs15-init] card-epass2003.c:1531:epass2003_sm_unwrap_apdu: unwrapped APDU: resplen 128, SW 9000
+P:5503; T:0x140027374019968 16:10:07.313 [pkcs15-init] card-epass2003.c:1534:epass2003_sm_unwrap_apdu: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.313 [pkcs15-init] card-epass2003.c:1566:epass2003_sm_free_wrapped_apdu: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.313 [pkcs15-init] sm.c:173:sc_sm_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.313 [pkcs15-init] apdu.c:374:sc_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.313 [pkcs15-init] apdu.c:539:sc_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.313 [pkcs15-init] card.c:515:sc_unlock: called
+P:5503; T:0x140027374019968 16:10:07.313 [pkcs15-init] card-epass2003.c:257:epass2003_check_sw: (null)
+P:5503; T:0x140027374019968 16:10:07.313 [pkcs15-init] iso7816.c:164:iso7816_read_binary: returning with: 128
+P:5503; T:0x140027374019968 16:10:07.313 [pkcs15-init] card.c:515:sc_unlock: called
+P:5503; T:0x140027374019968 16:10:07.313 [pkcs15-init] card.c:664:sc_read_binary: returning with: 128
+P:5503; T:0x140027374019968 16:10:07.313 [pkcs15-init] pkcs15.c:230:sc_pkcs15_parse_tokeninfo: ASN.1 parsing of EF(TokenInfo) failed: -1403 (Premature end of ASN.1 stream)
+P:5503; T:0x140027374019968 16:10:07.313 [pkcs15-init] pkcs15.c:1183:sc_pkcs15_bind_internal: cannot parse TokenInfo content: Premature end of ASN.1 stream
+P:5503; T:0x140027374019968 16:10:07.313 [pkcs15-init] pkcs15.c:1217:sc_pkcs15_bind_internal: returning with: -1403 (Premature end of ASN.1 stream)
+P:5503; T:0x140027374019968 16:10:07.313 [pkcs15-init] pkcs15-syn.c:142:sc_pkcs15_bind_synthetic: called
+P:5503; T:0x140027374019968 16:10:07.313 [pkcs15-init] pkcs15-syn.c:149:sc_pkcs15_bind_synthetic: no conf file (or section), trying all builtin emulators
+P:5503; T:0x140027374019968 16:10:07.313 [pkcs15-init] pkcs15-syn.c:151:sc_pkcs15_bind_synthetic: trying openpgp
+P:5503; T:0x140027374019968 16:10:07.313 [pkcs15-init] pkcs15-syn.c:151:sc_pkcs15_bind_synthetic: trying starcert
+P:5503; T:0x140027374019968 16:10:07.314 [pkcs15-init] pkcs15-syn.c:151:sc_pkcs15_bind_synthetic: trying tcos
+P:5503; T:0x140027374019968 16:10:07.314 [pkcs15-init] pkcs15-syn.c:151:sc_pkcs15_bind_synthetic: trying itacns
+P:5503; T:0x140027374019968 16:10:07.314 [pkcs15-init] pkcs15-itacns.c:883:sc_pkcs15emu_itacns_init_ex: called
+P:5503; T:0x140027374019968 16:10:07.314 [pkcs15-init] pkcs15-syn.c:151:sc_pkcs15_bind_synthetic: trying PIV-II
+P:5503; T:0x140027374019968 16:10:07.314 [pkcs15-init] pkcs15-piv.c:1282:sc_pkcs15emu_piv_init_ex: called
+P:5503; T:0x140027374019968 16:10:07.314 [pkcs15-init] pkcs15-piv.c:240:piv_detect_card: called
+P:5503; T:0x140027374019968 16:10:07.314 [pkcs15-init] pkcs15-syn.c:151:sc_pkcs15_bind_synthetic: trying cac
+P:5503; T:0x140027374019968 16:10:07.314 [pkcs15-init] pkcs15-cac.c:376:sc_pkcs15emu_cac_init_ex: called
+P:5503; T:0x140027374019968 16:10:07.314 [pkcs15-init] pkcs15-cac.c:68:cac_detect_card: called
+P:5503; T:0x140027374019968 16:10:07.314 [pkcs15-init] pkcs15-syn.c:151:sc_pkcs15_bind_synthetic: trying idprime
+P:5503; T:0x140027374019968 16:10:07.314 [pkcs15-init] pkcs15-idprime.c:362:sc_pkcs15emu_idprime_init_ex: called
+P:5503; T:0x140027374019968 16:10:07.314 [pkcs15-init] pkcs15-idprime.c:43:idprime_detect_card: called
+P:5503; T:0x140027374019968 16:10:07.314 [pkcs15-init] pkcs15-syn.c:151:sc_pkcs15_bind_synthetic: trying gemsafeV1
+P:5503; T:0x140027374019968 16:10:07.314 [pkcs15-init] pkcs15-syn.c:151:sc_pkcs15_bind_synthetic: trying entersafe
+P:5503; T:0x140027374019968 16:10:07.314 [pkcs15-init] pkcs15-esinit.c:80:sc_pkcs15emu_entersafe_init_ex: called
+P:5503; T:0x140027374019968 16:10:07.314 [pkcs15-init] pkcs15-esinit.c:36:entersafe_detect_card: called
+P:5503; T:0x140027374019968 16:10:07.314 [pkcs15-init] pkcs15-syn.c:151:sc_pkcs15_bind_synthetic: trying pteid
+P:5503; T:0x140027374019968 16:10:07.314 [pkcs15-init] pkcs15-pteid.c:352:sc_pkcs15emu_pteid_init_ex: called
+P:5503; T:0x140027374019968 16:10:07.314 [pkcs15-init] pkcs15-pteid.c:357:sc_pkcs15emu_pteid_init_ex: returning with: -1413 (Unsupported card)
+P:5503; T:0x140027374019968 16:10:07.314 [pkcs15-init] pkcs15-syn.c:151:sc_pkcs15_bind_synthetic: trying oberthur
+P:5503; T:0x140027374019968 16:10:07.314 [pkcs15-init] pkcs15-oberthur.c:1166:sc_pkcs15emu_oberthur_init_ex: called
+P:5503; T:0x140027374019968 16:10:07.314 [pkcs15-init] pkcs15-oberthur.c:1154:oberthur_detect_card: called
+P:5503; T:0x140027374019968 16:10:07.314 [pkcs15-init] pkcs15-oberthur.c:1156:oberthur_detect_card: returning with: -1413 (Unsupported card)
+P:5503; T:0x140027374019968 16:10:07.314 [pkcs15-init] pkcs15-oberthur.c:1171:sc_pkcs15emu_oberthur_init_ex: returning with: -1413 (Unsupported card)
+P:5503; T:0x140027374019968 16:10:07.314 [pkcs15-init] pkcs15-syn.c:151:sc_pkcs15_bind_synthetic: trying sc-hsm
+P:5503; T:0x140027374019968 16:10:07.314 [pkcs15-init] pkcs15-syn.c:151:sc_pkcs15_bind_synthetic: trying dnie
+P:5503; T:0x140027374019968 16:10:07.314 [pkcs15-init] pkcs15-dnie.c:284:sc_pkcs15emu_dnie_init_ex: called
+P:5503; T:0x140027374019968 16:10:07.314 [pkcs15-init] card-dnie.c:737:dnie_match_card: called
+P:5503; T:0x140027374019968 16:10:07.314 [pkcs15-init] card-dnie.c:740:dnie_match_card: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.314 [pkcs15-init] pkcs15-dnie.c:290:sc_pkcs15emu_dnie_init_ex: returning with: -1413 (Unsupported card)
+P:5503; T:0x140027374019968 16:10:07.315 [pkcs15-init] pkcs15-syn.c:151:sc_pkcs15_bind_synthetic: trying gids
+P:5503; T:0x140027374019968 16:10:07.315 [pkcs15-init] pkcs15-syn.c:151:sc_pkcs15_bind_synthetic: trying iasecc
+P:5503; T:0x140027374019968 16:10:07.315 [pkcs15-init] pkcs15-syn.c:151:sc_pkcs15_bind_synthetic: trying jpki
+P:5503; T:0x140027374019968 16:10:07.315 [pkcs15-init] pkcs15-syn.c:151:sc_pkcs15_bind_synthetic: trying coolkey
+P:5503; T:0x140027374019968 16:10:07.315 [pkcs15-init] pkcs15-coolkey.c:737:sc_pkcs15emu_coolkey_init_ex: called
+P:5503; T:0x140027374019968 16:10:07.315 [pkcs15-init] pkcs15-coolkey.c:63:coolkey_detect_card: called
+P:5503; T:0x140027374019968 16:10:07.315 [pkcs15-init] pkcs15-coolkey.c:741:sc_pkcs15emu_coolkey_init_ex: returning with: -1413 (Unsupported card)
+P:5503; T:0x140027374019968 16:10:07.315 [pkcs15-init] pkcs15-syn.c:151:sc_pkcs15_bind_synthetic: trying din66291
+P:5503; T:0x140027374019968 16:10:07.315 [pkcs15-init] pkcs15-din-66291.c:208:sc_pkcs15emu_din_66291_init_ex: called
+P:5503; T:0x140027374019968 16:10:07.315 [pkcs15-init] card.c:836:sc_select_file: called; type=1, path=e828bd080fa000000167455349474e::
+P:5503; T:0x140027374019968 16:10:07.315 [pkcs15-init] card-epass2003.c:2013:epass2003_select_file: called
+P:5503; T:0x140027374019968 16:10:07.315 [pkcs15-init] apdu.c:550:sc_transmit_apdu: called
+P:5503; T:0x140027374019968 16:10:07.315 [pkcs15-init] card.c:466:sc_lock: called
+P:5503; T:0x140027374019968 16:10:07.315 [pkcs15-init] card.c:505:sc_lock: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.315 [pkcs15-init] apdu.c:515:sc_transmit: called
+P:5503; T:0x140027374019968 16:10:07.315 [pkcs15-init] apdu.c:363:sc_single_transmit: called
+P:5503; T:0x140027374019968 16:10:07.315 [pkcs15-init] apdu.c:367:sc_single_transmit: CLA:0, INS:A4, P1:4, P2:C, data(15) 0x7ffc02f02f20
+P:5503; T:0x140027374019968 16:10:07.315 [pkcs15-init] sm.c:133:sc_sm_single_transmit: called
+P:5503; T:0x140027374019968 16:10:07.315 [pkcs15-init] sm.c:134:sc_sm_single_transmit: SM_MODE:200
+P:5503; T:0x140027374019968 16:10:07.315 [pkcs15-init] card-epass2003.c:1578:epass2003_sm_get_wrapped_apdu: called
+P:5503; T:0x140027374019968 16:10:07.315 [pkcs15-init] card-epass2003.c:1288:epass2003_sm_wrap_apdu: called
+P:5503; T:0x140027374019968 16:10:07.315 [pkcs15-init] card-epass2003.c:1618:epass2003_sm_get_wrapped_apdu: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.315 [pkcs15-init] apdu.c:550:sc_transmit_apdu: called
+P:5503; T:0x140027374019968 16:10:07.315 [pkcs15-init] card.c:466:sc_lock: called
+P:5503; T:0x140027374019968 16:10:07.315 [pkcs15-init] card.c:505:sc_lock: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.315 [pkcs15-init] apdu.c:515:sc_transmit: called
+P:5503; T:0x140027374019968 16:10:07.315 [pkcs15-init] apdu.c:363:sc_single_transmit: called
+P:5503; T:0x140027374019968 16:10:07.315 [pkcs15-init] apdu.c:367:sc_single_transmit: CLA:C, INS:A4, P1:4, P2:C, data(29) 0x56533fd42690
+P:5503; T:0x140027374019968 16:10:07.315 [pkcs15-init] reader-pcsc.c:336:pcsc_transmit: reader 'FT ePass2003Auto 00 00'
+P:5503; T:0x140027374019968 16:10:07.316 [pkcs15-init] reader-pcsc.c:337:pcsc_transmit: 
+Outgoing APDU (35 bytes):
+0C A4 04 0C 1D 87 11 01 1A 76 BC 1E 81 A8 CB F1 .........v......
+BF 9A 89 7F B6 F3 2F 14 8E 08 ED 16 9D 10 E9 9E ....../.........
+4D 75 00                                        Mu.
+
+P:5503; T:0x140027374019968 16:10:07.316 [pkcs15-init] reader-pcsc.c:249:pcsc_internal_transmit: called
+P:5503; T:0x140027374019968 16:10:07.324 [pkcs15-init] reader-pcsc.c:346:pcsc_transmit: 
+Incoming APDU (16 bytes):
+99 02 6A 82 8E 08 14 19 EF 88 CD 22 A5 4B 6A 82 ..j........".Kj.
+
+P:5503; T:0x140027374019968 16:10:07.324 [pkcs15-init] apdu.c:382:sc_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.324 [pkcs15-init] apdu.c:539:sc_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.324 [pkcs15-init] card.c:515:sc_unlock: called
+P:5503; T:0x140027374019968 16:10:07.324 [pkcs15-init] card-epass2003.c:1545:epass2003_sm_free_wrapped_apdu: called
+P:5503; T:0x140027374019968 16:10:07.324 [pkcs15-init] card-epass2003.c:1506:epass2003_sm_unwrap_apdu: called
+P:5503; T:0x140027374019968 16:10:07.324 [pkcs15-init] card-epass2003.c:257:epass2003_check_sw: File not found
+P:5503; T:0x140027374019968 16:10:07.324 [pkcs15-init] card-epass2003.c:1531:epass2003_sm_unwrap_apdu: unwrapped APDU: resplen 0, SW 6A82
+P:5503; T:0x140027374019968 16:10:07.324 [pkcs15-init] card-epass2003.c:1534:epass2003_sm_unwrap_apdu: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.324 [pkcs15-init] card-epass2003.c:1566:epass2003_sm_free_wrapped_apdu: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.324 [pkcs15-init] sm.c:173:sc_sm_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.324 [pkcs15-init] apdu.c:374:sc_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.324 [pkcs15-init] apdu.c:539:sc_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.324 [pkcs15-init] card.c:515:sc_unlock: called
+P:5503; T:0x140027374019968 16:10:07.325 [pkcs15-init] card-epass2003.c:257:epass2003_check_sw: File not found
+P:5503; T:0x140027374019968 16:10:07.325 [pkcs15-init] iso7816.c:737:iso7816_select_file: returning with: -1201 (File not found)
+P:5503; T:0x140027374019968 16:10:07.325 [pkcs15-init] card-epass2003.c:1955:epass2003_select_aid: APDU transmit failed: -1201 (File not found)
+P:5503; T:0x140027374019968 16:10:07.325 [pkcs15-init] card.c:858:sc_select_file: 'SELECT' error: -1201 (File not found)
+P:5503; T:0x140027374019968 16:10:07.325 [pkcs15-init] card.c:836:sc_select_file: called; type=1, path=d2760001448000::
+P:5503; T:0x140027374019968 16:10:07.325 [pkcs15-init] card-epass2003.c:2013:epass2003_select_file: called
+P:5503; T:0x140027374019968 16:10:07.325 [pkcs15-init] apdu.c:550:sc_transmit_apdu: called
+P:5503; T:0x140027374019968 16:10:07.325 [pkcs15-init] card.c:466:sc_lock: called
+P:5503; T:0x140027374019968 16:10:07.325 [pkcs15-init] card.c:505:sc_lock: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.325 [pkcs15-init] apdu.c:515:sc_transmit: called
+P:5503; T:0x140027374019968 16:10:07.325 [pkcs15-init] apdu.c:363:sc_single_transmit: called
+P:5503; T:0x140027374019968 16:10:07.325 [pkcs15-init] apdu.c:367:sc_single_transmit: CLA:0, INS:A4, P1:4, P2:C, data(7) 0x7ffc02f02f20
+P:5503; T:0x140027374019968 16:10:07.325 [pkcs15-init] sm.c:133:sc_sm_single_transmit: called
+P:5503; T:0x140027374019968 16:10:07.325 [pkcs15-init] sm.c:134:sc_sm_single_transmit: SM_MODE:200
+P:5503; T:0x140027374019968 16:10:07.325 [pkcs15-init] card-epass2003.c:1578:epass2003_sm_get_wrapped_apdu: called
+P:5503; T:0x140027374019968 16:10:07.325 [pkcs15-init] card-epass2003.c:1288:epass2003_sm_wrap_apdu: called
+P:5503; T:0x140027374019968 16:10:07.325 [pkcs15-init] card-epass2003.c:1618:epass2003_sm_get_wrapped_apdu: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.325 [pkcs15-init] apdu.c:550:sc_transmit_apdu: called
+P:5503; T:0x140027374019968 16:10:07.325 [pkcs15-init] card.c:466:sc_lock: called
+P:5503; T:0x140027374019968 16:10:07.325 [pkcs15-init] card.c:505:sc_lock: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.325 [pkcs15-init] apdu.c:515:sc_transmit: called
+P:5503; T:0x140027374019968 16:10:07.325 [pkcs15-init] apdu.c:363:sc_single_transmit: called
+P:5503; T:0x140027374019968 16:10:07.325 [pkcs15-init] apdu.c:367:sc_single_transmit: CLA:C, INS:A4, P1:4, P2:C, data(29) 0x56533fd42690
+P:5503; T:0x140027374019968 16:10:07.325 [pkcs15-init] reader-pcsc.c:336:pcsc_transmit: reader 'FT ePass2003Auto 00 00'
+P:5503; T:0x140027374019968 16:10:07.325 [pkcs15-init] reader-pcsc.c:337:pcsc_transmit: 
+Outgoing APDU (35 bytes):
+0C A4 04 0C 1D 87 11 01 16 08 CB A2 46 DA 4E 60 ............F.N`
+46 66 4D 89 1F DF 04 1F 8E 08 B2 D0 14 FA BC 1A FfM.............
+D2 D1 00                                        ...
+
+P:5503; T:0x140027374019968 16:10:07.325 [pkcs15-init] reader-pcsc.c:249:pcsc_internal_transmit: called
+P:5503; T:0x140027374019968 16:10:07.334 [pkcs15-init] reader-pcsc.c:346:pcsc_transmit: 
+Incoming APDU (16 bytes):
+99 02 6A 82 8E 08 FA 0B 43 3A B2 F4 57 A9 6A 82 ..j.....C:..W.j.
+
+P:5503; T:0x140027374019968 16:10:07.334 [pkcs15-init] apdu.c:382:sc_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.334 [pkcs15-init] apdu.c:539:sc_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.334 [pkcs15-init] card.c:515:sc_unlock: called
+P:5503; T:0x140027374019968 16:10:07.334 [pkcs15-init] card-epass2003.c:1545:epass2003_sm_free_wrapped_apdu: called
+P:5503; T:0x140027374019968 16:10:07.334 [pkcs15-init] card-epass2003.c:1506:epass2003_sm_unwrap_apdu: called
+P:5503; T:0x140027374019968 16:10:07.334 [pkcs15-init] card-epass2003.c:257:epass2003_check_sw: File not found
+P:5503; T:0x140027374019968 16:10:07.334 [pkcs15-init] card-epass2003.c:1531:epass2003_sm_unwrap_apdu: unwrapped APDU: resplen 0, SW 6A82
+P:5503; T:0x140027374019968 16:10:07.334 [pkcs15-init] card-epass2003.c:1534:epass2003_sm_unwrap_apdu: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.334 [pkcs15-init] card-epass2003.c:1566:epass2003_sm_free_wrapped_apdu: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.334 [pkcs15-init] sm.c:173:sc_sm_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.334 [pkcs15-init] apdu.c:374:sc_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.334 [pkcs15-init] apdu.c:539:sc_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.334 [pkcs15-init] card.c:515:sc_unlock: called
+P:5503; T:0x140027374019968 16:10:07.334 [pkcs15-init] card-epass2003.c:257:epass2003_check_sw: File not found
+P:5503; T:0x140027374019968 16:10:07.335 [pkcs15-init] iso7816.c:737:iso7816_select_file: returning with: -1201 (File not found)
+P:5503; T:0x140027374019968 16:10:07.335 [pkcs15-init] card-epass2003.c:1955:epass2003_select_aid: APDU transmit failed: -1201 (File not found)
+P:5503; T:0x140027374019968 16:10:07.335 [pkcs15-init] card.c:858:sc_select_file: 'SELECT' error: -1201 (File not found)
+P:5503; T:0x140027374019968 16:10:07.335 [pkcs15-init] pkcs15-syn.c:151:sc_pkcs15_bind_synthetic: trying esteid2018
+P:5503; T:0x140027374019968 16:10:07.335 [pkcs15-init] pkcs15-syn.c:151:sc_pkcs15_bind_synthetic: trying esteid2025
+P:5503; T:0x140027374019968 16:10:07.335 [pkcs15-init] pkcs15-syn.c:151:sc_pkcs15_bind_synthetic: trying skeid
+P:5503; T:0x140027374019968 16:10:07.335 [pkcs15-init] pkcs15-syn.c:151:sc_pkcs15_bind_synthetic: trying cardos
+P:5503; T:0x140027374019968 16:10:07.335 [pkcs15-init] pkcs15-syn.c:151:sc_pkcs15_bind_synthetic: trying nqapplet
+P:5503; T:0x140027374019968 16:10:07.335 [pkcs15-init] pkcs15-nqApplet.c:191:sc_pkcs15emu_nqapplet_init_ex: called
+P:5503; T:0x140027374019968 16:10:07.335 [pkcs15-init] pkcs15-nqApplet.c:194:sc_pkcs15emu_nqapplet_init_ex: Unsupported card type: 19003
+P:5503; T:0x140027374019968 16:10:07.335 [pkcs15-init] pkcs15-syn.c:151:sc_pkcs15_bind_synthetic: trying esign
+P:5503; T:0x140027374019968 16:10:07.335 [pkcs15-init] pkcs15-starcos-esign.c:293:starcos_esign_init: called
+P:5503; T:0x140027374019968 16:10:07.335 [pkcs15-init] pkcs15-starcos-esign.c:362:sc_pkcs15emu_starcos_esign_init_ex: returning with: -1413 (Unsupported card)
+P:5503; T:0x140027374019968 16:10:07.335 [pkcs15-init] pkcs15-syn.c:151:sc_pkcs15_bind_synthetic: trying eOI
+P:5503; T:0x140027374019968 16:10:07.335 [pkcs15-init] pkcs15-eoi.c:42:sc_pkcs15emu_eoi_init_ex: called
+P:5503; T:0x140027374019968 16:10:07.335 [pkcs15-init] pkcs15-eoi.c:45:sc_pkcs15emu_eoi_init_ex: returning with: -1413 (Unsupported card)
+P:5503; T:0x140027374019968 16:10:07.335 [pkcs15-init] pkcs15-syn.c:151:sc_pkcs15_bind_synthetic: trying dtrust
+P:5503; T:0x140027374019968 16:10:07.335 [pkcs15-init] pkcs15-syn.c:227:sc_pkcs15_bind_synthetic: returning with: -1413 (Unsupported card)
+P:5503; T:0x140027374019968 16:10:07.335 [pkcs15-init] card.c:515:sc_unlock: called
+P:5503; T:0x140027374019968 16:10:07.335 [pkcs15-init] pkcs15.c:1375:sc_pkcs15_bind: returning with: -1413 (Unsupported card)
+P:5503; T:0x140027374019968 16:10:07.335 [pkcs15-init] pkcs15-epass2003.c:38:epass2003_pkcs15_erase_card: called
+P:5503; T:0x140027374019968 16:10:07.335 [pkcs15-init] card.c:836:sc_select_file: called; type=2, path=3f00
+P:5503; T:0x140027374019968 16:10:07.335 [pkcs15-init] card-epass2003.c:2013:epass2003_select_file: called
+P:5503; T:0x140027374019968 16:10:07.335 [pkcs15-init] apdu.c:550:sc_transmit_apdu: called
+P:5503; T:0x140027374019968 16:10:07.335 [pkcs15-init] card.c:466:sc_lock: called
+P:5503; T:0x140027374019968 16:10:07.335 [pkcs15-init] card.c:505:sc_lock: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.335 [pkcs15-init] apdu.c:515:sc_transmit: called
+P:5503; T:0x140027374019968 16:10:07.335 [pkcs15-init] apdu.c:363:sc_single_transmit: called
+P:5503; T:0x140027374019968 16:10:07.335 [pkcs15-init] apdu.c:367:sc_single_transmit: CLA:0, INS:A4, P1:0, P2:0, data(2) 0x7ffc02f03320
+P:5503; T:0x140027374019968 16:10:07.336 [pkcs15-init] sm.c:133:sc_sm_single_transmit: called
+P:5503; T:0x140027374019968 16:10:07.336 [pkcs15-init] sm.c:134:sc_sm_single_transmit: SM_MODE:200
+P:5503; T:0x140027374019968 16:10:07.336 [pkcs15-init] card-epass2003.c:1578:epass2003_sm_get_wrapped_apdu: called
+P:5503; T:0x140027374019968 16:10:07.336 [pkcs15-init] card-epass2003.c:1288:epass2003_sm_wrap_apdu: called
+P:5503; T:0x140027374019968 16:10:07.336 [pkcs15-init] card-epass2003.c:1618:epass2003_sm_get_wrapped_apdu: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.336 [pkcs15-init] apdu.c:550:sc_transmit_apdu: called
+P:5503; T:0x140027374019968 16:10:07.336 [pkcs15-init] card.c:466:sc_lock: called
+P:5503; T:0x140027374019968 16:10:07.336 [pkcs15-init] card.c:505:sc_lock: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.336 [pkcs15-init] apdu.c:515:sc_transmit: called
+P:5503; T:0x140027374019968 16:10:07.336 [pkcs15-init] apdu.c:363:sc_single_transmit: called
+P:5503; T:0x140027374019968 16:10:07.336 [pkcs15-init] apdu.c:367:sc_single_transmit: CLA:C, INS:A4, P1:0, P2:0, data(32) 0x56533fd42690
+P:5503; T:0x140027374019968 16:10:07.336 [pkcs15-init] reader-pcsc.c:336:pcsc_transmit: reader 'FT ePass2003Auto 00 00'
+P:5503; T:0x140027374019968 16:10:07.336 [pkcs15-init] reader-pcsc.c:337:pcsc_transmit: 
+Outgoing APDU (38 bytes):
+0C A4 00 00 20 87 11 01 C5 CA D1 EC 00 1B 5E 1C .... .........^.
+78 8F E7 62 77 98 D5 52 97 01 00 8E 08 DC DB 2E x..bw..R........
+5D 0E 29 E9 3B 00                               ].).;.
+
+P:5503; T:0x140027374019968 16:10:07.336 [pkcs15-init] reader-pcsc.c:249:pcsc_internal_transmit: called
+P:5503; T:0x140027374019968 16:10:07.351 [pkcs15-init] reader-pcsc.c:346:pcsc_transmit: 
+Incoming APDU (67 bytes):
+87 31 01 05 34 37 1F 4B B3 1B 6D 93 C8 16 F3 39 .1..47.K..m....9
+DD 80 4B 06 B9 11 B9 87 88 9D 2E 34 41 A5 E4 4C ..K........4A..L
+A4 EB 90 F5 46 DF D4 A4 A6 9A F3 5D FC 7F 99 11 ....F......]....
+FB 8A E8 99 02 90 00 8E 08 B7 AA 81 85 7F CA 79 ...............y
+65 90 00                                        e..
+
+P:5503; T:0x140027374019968 16:10:07.351 [pkcs15-init] apdu.c:382:sc_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.351 [pkcs15-init] apdu.c:539:sc_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.351 [pkcs15-init] card.c:515:sc_unlock: called
+P:5503; T:0x140027374019968 16:10:07.351 [pkcs15-init] card-epass2003.c:1545:epass2003_sm_free_wrapped_apdu: called
+P:5503; T:0x140027374019968 16:10:07.351 [pkcs15-init] card-epass2003.c:1506:epass2003_sm_unwrap_apdu: called
+P:5503; T:0x140027374019968 16:10:07.351 [pkcs15-init] card-epass2003.c:257:epass2003_check_sw: (null)
+P:5503; T:0x140027374019968 16:10:07.351 [pkcs15-init] card-epass2003.c:1531:epass2003_sm_unwrap_apdu: unwrapped APDU: resplen 40, SW 9000
+P:5503; T:0x140027374019968 16:10:07.351 [pkcs15-init] card-epass2003.c:1534:epass2003_sm_unwrap_apdu: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.351 [pkcs15-init] card-epass2003.c:1566:epass2003_sm_free_wrapped_apdu: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.351 [pkcs15-init] sm.c:173:sc_sm_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.351 [pkcs15-init] apdu.c:374:sc_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.351 [pkcs15-init] apdu.c:539:sc_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.351 [pkcs15-init] card.c:515:sc_unlock: called
+P:5503; T:0x140027374019968 16:10:07.351 [pkcs15-init] card-epass2003.c:257:epass2003_check_sw: (null)
+P:5503; T:0x140027374019968 16:10:07.351 [pkcs15-init] card-epass2003.c:2283:epass2003_process_fci: processing FCI bytes
+P:5503; T:0x140027374019968 16:10:07.351 [pkcs15-init] card-epass2003.c:2287:epass2003_process_fci:   file identifier: 0x3F00
+P:5503; T:0x140027374019968 16:10:07.351 [pkcs15-init] card-epass2003.c:2353:epass2003_process_fci: type DF, EF structure 56
+P:5503; T:0x140027374019968 16:10:07.351 [pkcs15-init] card-epass2003.c:2362:epass2003_process_fci: 
+File name (14 bytes):
+65 6E 74 65 72 73 61 66 65 2D 66 69 70 73 entersafe-fips
+
+P:5503; T:0x140027374019968 16:10:07.352 [pkcs15-init] card-epass2003.c:2241:sec_attr_to_entry: called
+P:5503; T:0x140027374019968 16:10:07.352 [pkcs15-init] card-epass2003.c:2241:sec_attr_to_entry: called
+P:5503; T:0x140027374019968 16:10:07.352 [pkcs15-init] card-epass2003.c:2241:sec_attr_to_entry: called
+P:5503; T:0x140027374019968 16:10:07.352 [pkcs15-init] card-epass2003.c:1945:epass2003_select_fid: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.352 [pkcs15-init] card.c:871:sc_select_file: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.352 [pkcs15-init] card.c:1105:sc_card_ctl: called with cmd=1
+P:5503; T:0x140027374019968 16:10:07.352 [pkcs15-init] card-epass2003.c:3018:epass2003_card_ctl: called
+P:5503; T:0x140027374019968 16:10:07.352 [pkcs15-init] card-epass2003.c:3020:epass2003_card_ctl: cmd is 1
+P:5503; T:0x140027374019968 16:10:07.352 [pkcs15-init] card-epass2003.c:2960:epass2003_erase_card: called
+P:5503; T:0x140027374019968 16:10:07.352 [pkcs15-init] apdu.c:550:sc_transmit_apdu: called
+P:5503; T:0x140027374019968 16:10:07.352 [pkcs15-init] card.c:466:sc_lock: called
+P:5503; T:0x140027374019968 16:10:07.352 [pkcs15-init] card.c:505:sc_lock: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.352 [pkcs15-init] apdu.c:515:sc_transmit: called
+P:5503; T:0x140027374019968 16:10:07.352 [pkcs15-init] apdu.c:363:sc_single_transmit: called
+P:5503; T:0x140027374019968 16:10:07.352 [pkcs15-init] apdu.c:367:sc_single_transmit: CLA:80, INS:E3, P1:0, P2:0, data(26) 0x7f5aa9dd3640
+P:5503; T:0x140027374019968 16:10:07.352 [pkcs15-init] sm.c:133:sc_sm_single_transmit: called
+P:5503; T:0x140027374019968 16:10:07.352 [pkcs15-init] sm.c:134:sc_sm_single_transmit: SM_MODE:200
+P:5503; T:0x140027374019968 16:10:07.352 [pkcs15-init] card-epass2003.c:1578:epass2003_sm_get_wrapped_apdu: called
+P:5503; T:0x140027374019968 16:10:07.352 [pkcs15-init] card-epass2003.c:1288:epass2003_sm_wrap_apdu: called
+P:5503; T:0x140027374019968 16:10:07.352 [pkcs15-init] card-epass2003.c:1618:epass2003_sm_get_wrapped_apdu: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.352 [pkcs15-init] apdu.c:550:sc_transmit_apdu: called
+P:5503; T:0x140027374019968 16:10:07.352 [pkcs15-init] card.c:466:sc_lock: called
+P:5503; T:0x140027374019968 16:10:07.352 [pkcs15-init] card.c:505:sc_lock: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.352 [pkcs15-init] apdu.c:515:sc_transmit: called
+P:5503; T:0x140027374019968 16:10:07.352 [pkcs15-init] apdu.c:363:sc_single_transmit: called
+P:5503; T:0x140027374019968 16:10:07.352 [pkcs15-init] apdu.c:367:sc_single_transmit: CLA:8C, INS:E3, P1:0, P2:0, data(45) 0x56533fd42690
+P:5503; T:0x140027374019968 16:10:07.352 [pkcs15-init] reader-pcsc.c:336:pcsc_transmit: reader 'FT ePass2003Auto 00 00'
+P:5503; T:0x140027374019968 16:10:07.352 [pkcs15-init] reader-pcsc.c:337:pcsc_transmit: 
+Outgoing APDU (51 bytes):
+8C E3 00 00 2D 87 21 01 5A 8E 27 70 72 58 66 17 ....-.!.Z.'prXf.
+C6 FA 50 CB 7E EF 40 0C 6F A4 32 0A 84 F1 8C 81 ..P.~.@.o.2.....
+E0 8B 2E 7D 96 DC 26 18 8E 08 14 DC BC 94 5F AD ...}..&......._.
+76 AD 00                                        v..
+
+P:5503; T:0x140027374019968 16:10:07.353 [pkcs15-init] reader-pcsc.c:249:pcsc_internal_transmit: called
+P:5503; T:0x140027374019968 16:10:07.377 [pkcs15-init] reader-pcsc.c:346:pcsc_transmit: 
+Incoming APDU (16 bytes):
+99 02 90 00 8E 08 E3 5C A8 74 95 C2 99 27 90 00 .......\.t...'..
+
+P:5503; T:0x140027374019968 16:10:07.377 [pkcs15-init] apdu.c:382:sc_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.378 [pkcs15-init] apdu.c:539:sc_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.378 [pkcs15-init] card.c:515:sc_unlock: called
+P:5503; T:0x140027374019968 16:10:07.378 [pkcs15-init] card-epass2003.c:1545:epass2003_sm_free_wrapped_apdu: called
+P:5503; T:0x140027374019968 16:10:07.378 [pkcs15-init] card-epass2003.c:1506:epass2003_sm_unwrap_apdu: called
+P:5503; T:0x140027374019968 16:10:07.378 [pkcs15-init] card-epass2003.c:257:epass2003_check_sw: (null)
+P:5503; T:0x140027374019968 16:10:07.378 [pkcs15-init] card-epass2003.c:1531:epass2003_sm_unwrap_apdu: unwrapped APDU: resplen 0, SW 9000
+P:5503; T:0x140027374019968 16:10:07.378 [pkcs15-init] card-epass2003.c:1534:epass2003_sm_unwrap_apdu: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.378 [pkcs15-init] card-epass2003.c:1566:epass2003_sm_free_wrapped_apdu: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.378 [pkcs15-init] sm.c:173:sc_sm_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.378 [pkcs15-init] apdu.c:374:sc_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.378 [pkcs15-init] apdu.c:539:sc_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.378 [pkcs15-init] card.c:515:sc_unlock: called
+P:5503; T:0x140027374019968 16:10:07.378 [pkcs15-init] card-epass2003.c:257:epass2003_check_sw: (null)
+P:5503; T:0x140027374019968 16:10:07.378 [pkcs15-init] apdu.c:550:sc_transmit_apdu: called
+P:5503; T:0x140027374019968 16:10:07.378 [pkcs15-init] card.c:466:sc_lock: called
+P:5503; T:0x140027374019968 16:10:07.378 [pkcs15-init] card.c:505:sc_lock: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.378 [pkcs15-init] apdu.c:515:sc_transmit: called
+P:5503; T:0x140027374019968 16:10:07.378 [pkcs15-init] apdu.c:363:sc_single_transmit: called
+P:5503; T:0x140027374019968 16:10:07.378 [pkcs15-init] apdu.c:367:sc_single_transmit: CLA:0, INS:20, P1:0, P2:1, data(16) 0x7f5aa9dd3630
+P:5503; T:0x140027374019968 16:10:07.378 [pkcs15-init] sm.c:133:sc_sm_single_transmit: called
+P:5503; T:0x140027374019968 16:10:07.378 [pkcs15-init] sm.c:134:sc_sm_single_transmit: SM_MODE:200
+P:5503; T:0x140027374019968 16:10:07.378 [pkcs15-init] card-epass2003.c:1578:epass2003_sm_get_wrapped_apdu: called
+P:5503; T:0x140027374019968 16:10:07.378 [pkcs15-init] card-epass2003.c:1288:epass2003_sm_wrap_apdu: called
+P:5503; T:0x140027374019968 16:10:07.378 [pkcs15-init] card-epass2003.c:1618:epass2003_sm_get_wrapped_apdu: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.379 [pkcs15-init] apdu.c:550:sc_transmit_apdu: called
+P:5503; T:0x140027374019968 16:10:07.379 [pkcs15-init] card.c:466:sc_lock: called
+P:5503; T:0x140027374019968 16:10:07.379 [pkcs15-init] card.c:505:sc_lock: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.379 [pkcs15-init] apdu.c:515:sc_transmit: called
+P:5503; T:0x140027374019968 16:10:07.379 [pkcs15-init] apdu.c:363:sc_single_transmit: called
+P:5503; T:0x140027374019968 16:10:07.379 [pkcs15-init] apdu.c:367:sc_single_transmit: CLA:C, INS:20, P1:0, P2:1, data(45) 0x56533fd42690
+P:5503; T:0x140027374019968 16:10:07.379 [pkcs15-init] reader-pcsc.c:336:pcsc_transmit: reader 'FT ePass2003Auto 00 00'
+P:5503; T:0x140027374019968 16:10:07.379 [pkcs15-init] reader-pcsc.c:337:pcsc_transmit: 
+Outgoing APDU (51 bytes):
+0C 20 00 01 2D 87 21 01 4C 8E 1C AC 4C 19 D3 E8 . ..-.!.L...L...
+F9 8C 3C 77 B5 69 57 8A D6 14 F5 46 8C 31 E7 FC ..<w.iW....F.1..
+D2 1A E1 1B 0E FC 7E AF 8E 08 9C 6B B1 72 9F 79 ......~....k.r.y
+2B 00 00                                        +..
+
+P:5503; T:0x140027374019968 16:10:07.379 [pkcs15-init] reader-pcsc.c:249:pcsc_internal_transmit: called
+P:5503; T:0x140027374019968 16:10:07.389 [pkcs15-init] reader-pcsc.c:346:pcsc_transmit: 
+Incoming APDU (16 bytes):
+99 02 90 00 8E 08 92 C1 DD B4 C9 5B 40 2F 90 00 ...........[@/..
+
+P:5503; T:0x140027374019968 16:10:07.389 [pkcs15-init] apdu.c:382:sc_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.389 [pkcs15-init] apdu.c:539:sc_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.389 [pkcs15-init] card.c:515:sc_unlock: called
+P:5503; T:0x140027374019968 16:10:07.389 [pkcs15-init] card-epass2003.c:1545:epass2003_sm_free_wrapped_apdu: called
+P:5503; T:0x140027374019968 16:10:07.389 [pkcs15-init] card-epass2003.c:1506:epass2003_sm_unwrap_apdu: called
+P:5503; T:0x140027374019968 16:10:07.389 [pkcs15-init] card-epass2003.c:257:epass2003_check_sw: (null)
+P:5503; T:0x140027374019968 16:10:07.389 [pkcs15-init] card-epass2003.c:1531:epass2003_sm_unwrap_apdu: unwrapped APDU: resplen 0, SW 9000
+P:5503; T:0x140027374019968 16:10:07.389 [pkcs15-init] card-epass2003.c:1534:epass2003_sm_unwrap_apdu: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.389 [pkcs15-init] card-epass2003.c:1566:epass2003_sm_free_wrapped_apdu: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.389 [pkcs15-init] sm.c:173:sc_sm_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.389 [pkcs15-init] apdu.c:374:sc_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.389 [pkcs15-init] apdu.c:539:sc_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.389 [pkcs15-init] card.c:515:sc_unlock: called
+P:5503; T:0x140027374019968 16:10:07.389 [pkcs15-init] card-epass2003.c:257:epass2003_check_sw: (null)
+P:5503; T:0x140027374019968 16:10:07.389 [pkcs15-init] apdu.c:550:sc_transmit_apdu: called
+P:5503; T:0x140027374019968 16:10:07.390 [pkcs15-init] card.c:466:sc_lock: called
+P:5503; T:0x140027374019968 16:10:07.390 [pkcs15-init] card.c:505:sc_lock: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.390 [pkcs15-init] apdu.c:515:sc_transmit: called
+P:5503; T:0x140027374019968 16:10:07.390 [pkcs15-init] apdu.c:363:sc_single_transmit: called
+P:5503; T:0x140027374019968 16:10:07.390 [pkcs15-init] apdu.c:367:sc_single_transmit: CLA:0, INS:E4, P1:0, P2:0, data(2) 0x7f5aa9dd3627
+P:5503; T:0x140027374019968 16:10:07.390 [pkcs15-init] sm.c:133:sc_sm_single_transmit: called
+P:5503; T:0x140027374019968 16:10:07.390 [pkcs15-init] sm.c:134:sc_sm_single_transmit: SM_MODE:200
+P:5503; T:0x140027374019968 16:10:07.390 [pkcs15-init] card-epass2003.c:1578:epass2003_sm_get_wrapped_apdu: called
+P:5503; T:0x140027374019968 16:10:07.390 [pkcs15-init] card-epass2003.c:1288:epass2003_sm_wrap_apdu: called
+P:5503; T:0x140027374019968 16:10:07.390 [pkcs15-init] card-epass2003.c:1618:epass2003_sm_get_wrapped_apdu: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.390 [pkcs15-init] apdu.c:550:sc_transmit_apdu: called
+P:5503; T:0x140027374019968 16:10:07.390 [pkcs15-init] card.c:466:sc_lock: called
+P:5503; T:0x140027374019968 16:10:07.390 [pkcs15-init] card.c:505:sc_lock: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.390 [pkcs15-init] apdu.c:515:sc_transmit: called
+P:5503; T:0x140027374019968 16:10:07.390 [pkcs15-init] apdu.c:363:sc_single_transmit: called
+P:5503; T:0x140027374019968 16:10:07.390 [pkcs15-init] apdu.c:367:sc_single_transmit: CLA:C, INS:E4, P1:0, P2:0, data(29) 0x56533fd42690
+P:5503; T:0x140027374019968 16:10:07.390 [pkcs15-init] reader-pcsc.c:336:pcsc_transmit: reader 'FT ePass2003Auto 00 00'
+P:5503; T:0x140027374019968 16:10:07.390 [pkcs15-init] reader-pcsc.c:337:pcsc_transmit: 
+Outgoing APDU (35 bytes):
+0C E4 00 00 1D 87 11 01 C5 CA D1 EC 00 1B 5E 1C ..............^.
+78 8F E7 62 77 98 D5 52 8E 08 33 13 98 D7 38 6B x..bw..R..3...8k
+A4 D4 00                                        ...
+
+P:5503; T:0x140027374019968 16:10:07.390 [pkcs15-init] reader-pcsc.c:249:pcsc_internal_transmit: called
+P:5503; T:0x140027374019968 16:10:07.427 [pkcs15-init] reader-pcsc.c:346:pcsc_transmit: 
+Incoming APDU (16 bytes):
+99 02 90 00 8E 08 09 8D 2D 57 C3 CA 1E 4B 90 00 ........-W...K..
+
+P:5503; T:0x140027374019968 16:10:07.428 [pkcs15-init] apdu.c:382:sc_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.428 [pkcs15-init] apdu.c:539:sc_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.428 [pkcs15-init] card.c:515:sc_unlock: called
+P:5503; T:0x140027374019968 16:10:07.428 [pkcs15-init] card-epass2003.c:1545:epass2003_sm_free_wrapped_apdu: called
+P:5503; T:0x140027374019968 16:10:07.428 [pkcs15-init] card-epass2003.c:1506:epass2003_sm_unwrap_apdu: called
+P:5503; T:0x140027374019968 16:10:07.428 [pkcs15-init] card-epass2003.c:257:epass2003_check_sw: (null)
+P:5503; T:0x140027374019968 16:10:07.428 [pkcs15-init] card-epass2003.c:1531:epass2003_sm_unwrap_apdu: unwrapped APDU: resplen 0, SW 9000
+P:5503; T:0x140027374019968 16:10:07.428 [pkcs15-init] card-epass2003.c:1534:epass2003_sm_unwrap_apdu: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.428 [pkcs15-init] card-epass2003.c:1566:epass2003_sm_free_wrapped_apdu: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.428 [pkcs15-init] sm.c:173:sc_sm_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.428 [pkcs15-init] apdu.c:374:sc_single_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.428 [pkcs15-init] apdu.c:539:sc_transmit: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.428 [pkcs15-init] card.c:515:sc_unlock: called
+P:5503; T:0x140027374019968 16:10:07.429 [pkcs15-init] card-epass2003.c:257:epass2003_check_sw: (null)
+P:5503; T:0x140027374019968 16:10:07.429 [pkcs15-init] card-epass2003.c:2992:epass2003_erase_card: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.429 [pkcs15-init] card.c:1115:sc_card_ctl: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.429 [pkcs15-init] pkcs15-lib.c:522:sc_pkcs15init_erase_card: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.429 [pkcs15-init] card.c:515:sc_unlock: called
+P:5503; T:0x140027374019968 16:10:07.429 [pkcs15-init] reader-pcsc.c:759:pcsc_unlock: called
+P:5503; T:0x140027374019968 16:10:07.429 [pkcs15-init] pkcs15-lib.c:432:sc_pkcs15init_unbind: called
+P:5503; T:0x140027374019968 16:10:07.429 [pkcs15-init] pkcs15-lib.c:433:sc_pkcs15init_unbind: Pksc15init Unbind: 0:(nil):1
+P:5503; T:0x140027374019968 16:10:07.429 [pkcs15-init] card.c:410:sc_disconnect_card: called
+P:5503; T:0x140027374019968 16:10:07.429 [pkcs15-init] reader-pcsc.c:698:pcsc_disconnect: FT ePass2003Auto 00 00:SCardDisconnect returned: 0x00000000
+P:5503; T:0x140027374019968 16:10:07.430 [pkcs15-init] card.c:430:sc_disconnect_card: returning with: 0 (Success)
+P:5503; T:0x140027374019968 16:10:07.430 [pkcs15-init] ctx.c:1092:sc_release_context: called
+P:5503; T:0x140027374019968 16:10:07.430 [pkcs15-init] reader-pcsc.c:996:pcsc_finish: called
