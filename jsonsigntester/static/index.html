@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'">
+  <title>JSON Sign Tester</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f5f7fb;
+      --card: #ffffff;
+      --text: #172033;
+      --muted: #5b6478;
+      --border: #d9dfeb;
+      --accent: #2457d6;
+      --accent-hover: #1c46ad;
+      --danger: #b42318;
+      --ok: #087443;
+      --shadow: 0 10px 30px rgba(20, 35, 70, .10);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #11151d;
+        --card: #1a202b;
+        --text: #e8edf7;
+        --muted: #a2adc2;
+        --border: #303a4c;
+        --accent: #7aa2ff;
+        --accent-hover: #9cb9ff;
+        --danger: #ff8c82;
+        --ok: #5dda9c;
+        --shadow: 0 10px 30px rgba(0, 0, 0, .35);
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 28px;
+      font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    main { max-width: 840px; margin: 0 auto; }
+    header { margin-bottom: 18px; }
+    h1 { font-size: 24px; margin: 0 0 4px; letter-spacing: -.02em; }
+    h2 { font-size: 14px; margin: 0 0 10px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+    p { margin: 0 0 10px; }
+    .muted { color: var(--muted); font-size: 13px; }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; }
+    a { color: var(--accent); }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: var(--shadow);
+    }
+    textarea {
+      display: block;
+      width: 100%;
+      min-height: 250px;
+      padding: 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--card);
+      color: var(--text);
+      font: 13px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      resize: vertical;
+    }
+    textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+    .actions { display: flex; gap: 8px; align-items: center; margin-top: 12px; flex-wrap: wrap; }
+    button {
+      padding: 10px 16px;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      background: var(--accent);
+      color: #fff;
+      font: 600 14px/1 system-ui, sans-serif;
+      cursor: pointer;
+    }
+    button:hover:not(:disabled) { background: var(--accent-hover); }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+    button.secondary {
+      background: transparent;
+      border-color: var(--border);
+      color: var(--text);
+      font-weight: 500;
+    }
+    button.secondary:hover:not(:disabled) { border-color: var(--muted); background: rgba(127, 140, 170, .08); }
+    pre {
+      margin: 0;
+      padding: 12px;
+      max-height: 440px;
+      overflow: auto;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: rgba(127, 140, 170, .08);
+      font: 12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .status { margin-top: 12px; min-height: 20px; font-size: 13px; color: var(--muted); }
+    .status.ok { color: var(--ok); }
+    .status.error { color: var(--danger); }
+    .status.busy { color: var(--accent); }
+    .error { margin-top: 8px; color: var(--danger); font-size: 13px; }
+    .meta { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 10px; font-size: 12px; color: var(--muted); }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>JSON Sign Tester</h1>
+      <p class="muted">
+        Opens the signing window served by <a id="signer-link" href="#" target="_blank" rel="noopener noreferrer"><code id="signer-url"></code></a>.
+        The payload is sent to that window; this page only receives the signed envelope.
+      </p>
+    </header>
+
+    <section class="card">
+      <h2>JSON to sign</h2>
+      <textarea id="payload-input" spellcheck="false" autocomplete="off">{
+  "id": "12345",
+  "name": "John Doe",
+  "department": "Engineering"
+}</textarea>
+      <p id="parse-error" class="error" hidden></p>
+      <div class="actions">
+        <button id="submit" type="button">Sign JSON</button>
+        <span class="muted">Ctrl+Enter also submits. The PIN is entered only in the 5050 popup.</span>
+      </div>
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+    </section>
+
+    <section class="card" id="result-card" hidden>
+      <h2>Signed JSON returned by jsonsigner</h2>
+      <div class="meta">
+        <span id="signed-at"></span>
+        <span id="signed-key"></span>
+      </div>
+      <pre id="result"></pre>
+      <div class="actions">
+        <button id="copy" type="button" class="secondary">Copy signed JSON</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>How the popup works</h2>
+      <p class="muted">
+        Clicking <strong>Sign JSON</strong> opens <code>/sign</code> on the signer origin. That page
+        lists the token's public keys, accepts the PIN, and calls <code>POST /api/sign</code> on the
+        same origin. The signed envelope is then sent back here with <code>postMessage</code>.
+      </p>
+      <p class="muted">
+        The PIN never enters this page, its JavaScript, or its origin's storage. A site that serves
+        the popup itself could read the PIN; serving it from 5050 keeps it behind the browser's
+        same-origin boundary.
+      </p>
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const SIGNER_URL = __SIGNER_URL__;
+      const SIGNER_ORIGIN = new URL(SIGNER_URL).origin;
+      const SIGN_URL = SIGNER_URL.replace(/\/$/, "") + "/sign";
+
+      const EVENTS = {
+        ready: "jsonsigner:ready",
+        request: "jsonsigner:request",
+        result: "jsonsigner:result",
+        cancel: "jsonsigner:cancel"
+      };
+
+      const el = (id) => document.getElementById(id);
+      const state = {
+        popup: null,
+        ready: false,
+        pendingPayload: undefined,
+        hasPending: false,
+        readyTimer: null,
+        watchTimer: null
+      };
+
+      el("signer-url").textContent = SIGNER_URL;
+      el("signer-link").href = SIGNER_URL + "/api/health";
+
+      function showStatus(text, kind) {
+        const status = el("status");
+        status.textContent = text || "";
+        status.className = "status" + (kind ? " " + kind : "");
+      }
+
+      function showError(text) {
+        const node = el("parse-error");
+        node.textContent = text || "";
+        node.hidden = !text;
+      }
+
+      function clearTimers() {
+        if (state.readyTimer) {
+          clearTimeout(state.readyTimer);
+          state.readyTimer = null;
+        }
+        if (state.watchTimer) {
+          clearInterval(state.watchTimer);
+          state.watchTimer = null;
+        }
+      }
+
+      function resetPopup() {
+        clearTimers();
+        state.popup = null;
+        state.ready = false;
+        state.pendingPayload = undefined;
+        state.hasPending = false;
+      }
+
+      function sendRequest(payload) {
+        if (!state.popup || state.popup.closed) {
+          handleMissingPopup();
+          return;
+        }
+        state.popup.postMessage(
+          { type: EVENTS.request, payload: payload },
+          SIGNER_ORIGIN
+        );
+        state.pendingPayload = undefined;
+        state.hasPending = false;
+        if (state.readyTimer) {
+          clearTimeout(state.readyTimer);
+          state.readyTimer = null;
+        }
+        showStatus("Enter the token PIN in the signing window.", "busy");
+      }
+
+      function handleMissingPopup() {
+        resetPopup();
+        showStatus(
+          "The signing window is not available. Allow popups for this page and try again.",
+          "error"
+        );
+      }
+
+      function openSignerPopup(payload) {
+        resetPopup();
+        state.pendingPayload = payload;
+        state.hasPending = true;
+
+        const popup = window.open(
+          SIGN_URL,
+          "jsonsignerPopup",
+          "popup=yes,width=560,height=780,resizable=yes,scrollbars=yes"
+        );
+        if (!popup) {
+          state.pendingPayload = undefined;
+          state.hasPending = false;
+          showStatus(
+            "The browser blocked the signing window. Allow popups for this page and try again.",
+            "error"
+          );
+          return;
+        }
+
+        state.popup = popup;
+        showStatus("Opening the signing window…", "busy");
+
+        state.watchTimer = setInterval(() => {
+          if (state.popup && state.popup.closed) {
+            resetPopup();
+            showStatus("The signing window was closed before returning a result.", "info");
+          }
+        }, 700);
+
+        state.readyTimer = setTimeout(() => {
+          if (!state.ready && state.popup && !state.popup.closed) {
+            showStatus(
+              "Waiting for " + SIGN_URL + ". Is jsonsigner running on port 5050?",
+              "error"
+            );
+          }
+        }, 6000);
+      }
+
+      function showResult(envelope, keyId) {
+        el("result").textContent = JSON.stringify(envelope, null, 2);
+        el("result-card").hidden = false;
+
+        const seconds = Number(envelope && envelope.t);
+        el("signed-at").textContent = Number.isFinite(seconds)
+          ? "Signed at: " + new Date(seconds * 1000).toLocaleString()
+          : "";
+        el("signed-key").textContent = keyId ? "Key ID: " + keyId : "";
+
+        showStatus("Signed. The envelope below was returned by the signing window.", "ok");
+        el("result-card").scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+
+      function submit() {
+        const text = el("payload-input").value;
+        let payload;
+        try {
+          payload = JSON.parse(text);
+        } catch (error) {
+          showError("Invalid JSON: " + error.message);
+          showStatus("Fix the JSON before signing.", "error");
+          return;
+        }
+        showError("");
+
+        if (state.popup && !state.popup.closed) {
+          state.popup.focus();
+          if (state.ready) {
+            sendRequest(payload);
+          } else {
+            state.pendingPayload = payload;
+            state.hasPending = true;
+            showStatus("Waiting for the signing window to finish loading…", "busy");
+          }
+          return;
+        }
+
+        openSignerPopup(payload);
+      }
+
+      async function copyResult() {
+        const text = el("result").textContent;
+        try {
+          await navigator.clipboard.writeText(text);
+          showStatus("Signed JSON copied to the clipboard.", "ok");
+        } catch (error) {
+          showStatus("Could not copy automatically. Select the text and copy it manually.", "error");
+        }
+      }
+
+      window.addEventListener("message", (event) => {
+        if (event.origin !== SIGNER_ORIGIN) return;
+        if (!state.popup || event.source !== state.popup) return;
+
+        const message = event.data;
+        if (!message || typeof message !== "object") return;
+
+        switch (message.type) {
+          case EVENTS.ready:
+            state.ready = true;
+            if (state.readyTimer) {
+              clearTimeout(state.readyTimer);
+              state.readyTimer = null;
+            }
+            if (state.hasPending) {
+              sendRequest(state.pendingPayload);
+            }
+            break;
+
+          case EVENTS.result:
+            if (message.envelope && typeof message.envelope.s === "string") {
+              showResult(message.envelope, message.key_id);
+            } else {
+              showStatus("The signing window returned an unexpected result.", "error");
+            }
+            try { state.popup.close(); } catch (error) { /* already closed */ }
+            resetPopup();
+            break;
+
+          case EVENTS.cancel:
+            showStatus("Signing cancelled.", "info");
+            try { state.popup.close(); } catch (error) { /* already closed */ }
+            resetPopup();
+            break;
+
+          default:
+            break;
+        }
+      });
+
+      el("submit").addEventListener("click", submit);
+      el("copy").addEventListener("click", copyResult);
+      el("payload-input").addEventListener("keydown", (event) => {
+        if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+          event.preventDefault();
+          submit();
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
