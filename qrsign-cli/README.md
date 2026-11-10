@@ -35,7 +35,7 @@ The CLI reuses the token and certificate logic from the web app:
 
 | File | Origin / CLI adaptation |
 | --- | --- |
-| `src/token.rs` | Copied from `../qrsign/src/token.rs`. PKCS#11 operations are shared. HTTP status codes were replaced with CLI error constructors and hints were reworded for CLI flags. |
+| `src/token.rs` | Copied from `../qrsign/src/token.rs`. PKCS#11 operations are shared. HTTP status codes were replaced with CLI error constructors and hints were reworded for CLI flags. The CLI-specific additions are the vendor auxiliary calls `EP_SetTokenLabel` and `EP_GetPinInfo`. |
 | `src/cert.rs` | Copied from the web app. X.509 parsing, PEM, base64, and DER helpers. |
 | `src/usb.rs` | Copied from the web app. Linux sysfs detection for the Feitian dongle. |
 | `src/error.rs` | CLI-specific rewrite. Same descriptive error codes, hints, and PKCS#11 mapping, but no axum/HTTP dependency. |
@@ -109,6 +109,13 @@ QRSIGN_PIN='<TOKEN_USER_PIN>' ./target/release/qrsign-cli objects
 
 # Sign a text message. The default output is base64 on stdout.
 ./target/release/qrsign-cli sign --key-id 01 --message "hello"
+
+# Read vendor PIN retry counters. This is read-only and needs no PIN.
+./target/release/qrsign-cli pin info
+
+# Rename the token without erasing keys or certificates. Use the SO PIN when
+# the user PIN is unavailable or when the token allows SO authorization.
+./target/release/qrsign-cli token label "My Token" --role so
 ```
 
 Do not put a real PIN in a shell command if you can avoid it. See
@@ -162,7 +169,8 @@ Commands:
   cert     Certificate operations: list, show, import
   keygen   Key operations: rsa, ec, import-private
   sign     Sign a text message with a token private key
-  pin      PIN management: change
+  pin      PIN management: change, info
+  token    Token metadata operations: label
   init     Destructively initialize the token
 ```
 
@@ -419,6 +427,65 @@ This is a persistent token operation. A mistyped or forgotten new PIN can make
 the token inaccessible. Use the secure prompt or environment variables and keep
 a recovery plan.
 
+### `pin info`
+
+```bash
+qrsign-cli pin info
+qrsign-cli --json pin info
+```
+
+Reads the vendor PIN information through `EP_GetPinInfo`. This command does
+**not** authenticate and does **not** need a PIN. It reports:
+
+- the current token label, when `C_GetTokenInfo` can read it;
+- the maximum and current SO PIN retry counter;
+- the maximum and current user PIN retry counter;
+- the raw vendor-defined PIN flags (`pin_flags` in JSON, plus `pin_flags_hex`).
+
+The current counter is a vendor field, normally the number of attempts left.
+It is not a standard PKCS#11 token flag. The vendor `AUX_PIN_INFO.pinflags`
+value is intentionally shown as raw hex because the vendor header does not
+document its bits. Do not interpret it as the standard `CK_TOKEN_INFO` flags.
+
+This is a read-only diagnostic command, but the vendor module still owns the
+token while the call runs. Stop other PKCS#11 clients if the token is busy.
+
+### `token label`
+
+```bash
+qrsign-cli token label "My Token"
+QRSIGN_SO_PIN='<SO>' qrsign-cli token label "My Token" --role so
+qrsign-cli token label "My Token" --role user --pin '<USER>'
+```
+
+Options:
+
+- `<LABEL>`: new token label, 1 to 32 UTF-8 bytes, with no embedded NUL;
+  leading and trailing whitespace is trimmed;
+- `--role user|so`, default `user`: PIN role used to authorize the change;
+- `--pin <PIN>`: PIN for the selected role. If omitted, the command prompts;
+  `QRSIGN_PIN` is used for the `user` role, and `QRSIGN_SO_PIN` is preferred
+  for the `so` role (falling back to `QRSIGN_PIN`);
+- `--slot <SLOT>`, `--json`.
+
+This command calls the vendor auxiliary function `EP_SetTokenLabel`. It changes
+only token metadata. It does **not** call `C_InitToken`, does not change either
+PIN, and does not erase keys, certificates, or other token objects.
+
+Use this command instead of `init` when you only need to rename the token.
+`init` is destructive and requires `--confirm INITIALIZE`.
+
+The label change is authorized by passing the selected role and PIN directly to
+the vendor function. Both `user` and `so` are supported when the firmware allows
+that role. If the user PIN is unavailable, try `--role so` with the SO PIN. The
+command reads the label before and after the call and reports whether it
+changed. Setting the same label is accepted and reported as unchanged.
+
+This is a vendor extension, not a standard PKCS#11 operation. It depends on
+`E_GetAuxFunctionList` and the module's auxiliary function table. A module that
+does not export that symbol or does not implement `EP_SetTokenLabel` fails with
+`vendor_extension_unsupported`.
+
 ### `init`
 
 ```bash
@@ -477,12 +544,16 @@ Environment variables:
 
 | Variable | Used by |
 | --- | --- |
-| `QRSIGN_PIN` | User PIN for `objects`, `cert list`, `cert show`, `cert import`, `keygen rsa/ec`, and `sign` |
+| `QRSIGN_PIN` | User PIN for `objects`, `cert list`, `cert show`, `cert import`, `keygen rsa/ec`, `sign`, and `token label --role user` |
 | `QRSIGN_OLD_PIN` | Current PIN for `pin change` (falls back to `QRSIGN_PIN`) |
 | `QRSIGN_NEW_PIN` | New PIN for `pin change`, and fallback for the new user PIN in `init` |
-| `QRSIGN_SO_PIN` | Current SO PIN for `init` (or SO PIN for a blank token) |
+| `QRSIGN_SO_PIN` | Current SO PIN for `init` (or SO PIN for a blank token), and preferred SO PIN for `token label --role so` |
 | `QRSIGN_USER_PIN` | New user PIN for `init` |
 | `QRSIGN_PKCS11_MODULE` | PKCS#11 module path |
+
+`pin info` needs no PIN. `token label` uses `--pin` with the selected `--role`;
+it reads `QRSIGN_PIN` for `user` and `QRSIGN_SO_PIN` (then `QRSIGN_PIN`) for
+`so`.
 
 Optional PIN commands (`objects`, `cert list`, `cert show`) do not prompt when
 the PIN is omitted; they simply list public data. Set `QRSIGN_PIN` or pass
@@ -529,6 +600,8 @@ The exact object shapes follow the serializable structs in `src/token.rs`:
 | `keygen rsa/ec` | key generation result |
 | `sign` | signature result including `signature_base64`, `message_sha256`, mechanism, key ID |
 | `pin change` | PIN change result |
+| `pin info` | vendor PIN retry counters, raw `pin_flags`, and `pin_flags_hex` |
+| `token label` | old/new token label, role, and whether the label changed |
 | `init` | token initialization result |
 
 `--json` and `--pem` cannot be combined for `cert show`.
@@ -554,6 +627,10 @@ Common error codes include:
 - `private_key_import_unsupported`
 - `confirmation_required`, `conflicting_output`, `conflicting_format`
 - `user_pin_init_failed` when `C_InitToken` completed but `C_InitPIN` did not
+- `vendor_module_load_failed`, `vendor_extension_unsupported`,
+  `vendor_extension_failed`, `vendor_extension_error`, `vendor_arguments_bad`
+- `invalid_token_label`, `label_required`, `label_too_long`, `invalid_pin`,
+  `pin_expired`
 - `file_read_error`, `file_write_error`, `stdin_read_error`
 
 Exit statuses:
@@ -584,6 +661,33 @@ including after the vendor module has been loaded, so piping into tools such as
   does not expose one either. Temporary test objects should be removed with a
   separate, explicitly reviewed PKCS#11 helper.
 
+## Vendor extension notes
+
+`pin info` and `token label` use the Feitian/HYP2003 vendor auxiliary API rather
+than standard PKCS#11. The CLI loads the module's `E_GetAuxFunctionList` symbol,
+reads the packed auxiliary function table, and calls:
+
+| Index | Function | CLI command |
+| ---: | --- | --- |
+| 1 | `EP_SetTokenLabel` | `token label` |
+| 2 | `EP_GetPinInfo` | `pin info` |
+
+The function-table layout is packed: a two-byte `CK_VERSION` followed by the
+function pointers. The CLI reads the unaligned pointers using the vendor header
+layout (`AUX_FUNC_LIST`). The `AUX_PIN_INFO` result is also packed: four one-byte
+retry fields followed by the platform-sized `CK_FLAGS pinflags`.
+
+These interfaces are vendor-specific and may vary by firmware or module build.
+They are not a replacement for the standard PKCS#11 calls used by the rest of
+the CLI. The CLI intentionally does **not** expose the other auxiliary functions
+such as low-level token initialization, APDU transactions, token timeouts, slot
+events, or PKCS#12 parsing.
+
+If a vendor call fails, the error includes the raw return code in `details`. Do
+not retry a rejected PIN blindly; run `pin info` first. If the module lacks the
+symbol or function table entry, the CLI returns `vendor_extension_unsupported`
+and the standard commands still work.
+
 ## Security notes
 
 - Prefer the secure PIN prompt or `QRSIGN_PIN`.
@@ -609,7 +713,8 @@ qrsign-cli/
 ├── src/
 │   ├── main.rs      CLI commands, clap definitions, output, PIN/module handling
 │   ├── error.rs     CLI error type and PKCS#11 error mapping
-│   ├── token.rs     PKCS#11 operations (copied from ../qrsign)
+│   ├── token.rs     PKCS#11 operations (copied from ../qrsign) plus vendor
+│   │                auxiliary calls for PIN info and token labels
 │   ├── cert.rs      X.509/PEM/base64/DER helpers (copied from ../qrsign)
 │   └── usb.rs       Linux sysfs Feitian detection (copied from ../qrsign)
 └── vendor/
@@ -625,7 +730,8 @@ qrsign-cli/
 - `base64` 0.23.1, `hex` 0.4.3, `sha2` 0.11.1
 - `serde`/`serde_json` for JSON output
 - `chrono` for certificate validity formatting
-- `libc` for the Unix SIGPIPE reset
+- `libc` for the Unix SIGPIPE reset and the vendor auxiliary loader
+  (`dlopen`/`dlsym`)
 
 The web-only dependencies axum, tokio, and tower-http are intentionally absent.
 
@@ -663,7 +769,11 @@ token using the vendor module. Verified operations included:
 - duplicate-CKA_ID conflict and invalid key-size/curve errors;
 - EC unsupported and forced-EC error reporting;
 - private-key import explanation;
-- SHA256-RSA-PKCS signing, with the signature verified by OpenSSL.
+- SHA256-RSA-PKCS signing, with the signature verified by OpenSSL;
+- `pin info` with human and JSON output, including the vendor retry counters and
+  raw `pin_flags`;
+- `token label` with `--role so`, including a real rename and a restore to the
+  original label, confirming that keys and certificates were not erased.
 
 Temporary test objects were removed after the key-generation/import/signing
 checks. The token's PIN is intentionally not recorded in this repository.
@@ -696,8 +806,21 @@ not use OpenSC write/erase commands.
 ### PIN rejected
 
 Stop after the first rejection. Repeated wrong PIN attempts can lock the token.
-Verify the PIN with the vendor tooling or the known-good recovery notes before
-trying again.
+Run `qrsign-cli pin info` to see the vendor retry counters and the raw
+`pin_flags` value, then verify the PIN with the vendor tooling or the known-good
+recovery notes before trying again.
+
+### Vendor extension unsupported
+
+```text
+error[vendor_extension_unsupported]: The loaded PKCS#11 module does not export E_GetAuxFunctionList.
+```
+
+`pin info` and `token label` require the Feitian/HYP2003 vendor module. Check
+that `--module` points to `libcastle_v2.so.1.0.0`, not an OpenSC or other
+PKCS#11 module. Older module builds may lack these auxiliary functions; the
+standard token, certificate, key, signing, and PIN commands still work without
+them.
 
 ### Device is busy
 
