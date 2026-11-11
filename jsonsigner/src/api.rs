@@ -5,7 +5,7 @@ use std::{
     time::{Instant, SystemTime, UNIX_EPOCH},
 };
 
-use crate::pki::{error::AppError, token::TokenService};
+use crate::pki::{error::AppError, token::TokenService, file_keys::FileKeyService};
 use axum::{
     Json,
     extract::State,
@@ -24,6 +24,7 @@ pub struct AppState {
     pub module_path: Option<PathBuf>,
     pub module_error: Option<String>,
     pub slot: u64,
+    pub file_keys_service: Option<Arc<FileKeyService>>,
     pub started_at: Instant,
 }
 
@@ -173,10 +174,12 @@ pub struct KeyEntry {
     pub bits: Option<usize>,
     pub not_after: Option<String>,
     pub has_certificate: bool,
+    /// Where the key lives: `"token"` (PKCS#11) or `"file"` (on-disk PEM).
+    pub source: String,
 }
 
 impl KeyEntry {
-    fn new(key_id: String) -> Self {
+    fn new(key_id: String, source: String) -> Self {
         Self {
             key_id,
             label: None,
@@ -186,6 +189,7 @@ impl KeyEntry {
             bits: None,
             not_after: None,
             has_certificate: false,
+            source,
         }
     }
 }
@@ -197,50 +201,82 @@ impl KeyEntry {
 /// Whether the matching private key is present can only be checked after login,
 /// so the actual sign call remains the authority on that.
 pub async fn keys(State(state): State<Arc<AppState>>) -> Result<Json<KeysResponse>, ApiError> {
-    let slot = state.slot;
-    let objects = run_blocking(&state, move |service| service.list_objects(slot, None)).await?;
-
     let mut entries: BTreeMap<String, KeyEntry> = BTreeMap::new();
+    let mut warnings: Vec<String> = Vec::new();
 
-    for key in objects.public_keys {
-        let Some(id) = key.id_hex else {
-            continue;
-        };
-        let entry = entries
-            .entry(id.clone())
-            .or_insert_with(|| KeyEntry::new(id));
-        if key.label.is_some() {
-            entry.label = key.label;
+    // Collect token keys (PKCS#11).
+    if let Some(ref _service) = state.service {
+        let slot = state.slot;
+        let objects = run_blocking(&state, move |service| service.list_objects(slot, None)).await?;
+
+        for key in objects.public_keys {
+            let Some(id) = key.id_hex else {
+                continue;
+            };
+            let entry = entries
+                .entry(id.clone())
+                .or_insert_with(|| KeyEntry::new(id, "token".to_string()));
+            if key.label.is_some() {
+                entry.label = key.label;
+            }
+            entry.key_type = key
+                .key_type
+                .map(|value| value.trim_start_matches("CKK_").to_string());
+            entry.bits = key.key_bits;
         }
-        entry.key_type = key
-            .key_type
-            .map(|value| value.trim_start_matches("CKK_").to_string());
-        entry.bits = key.key_bits;
+
+        for certificate in objects.certificates {
+            let Some(id) = certificate.id_hex else {
+                continue;
+            };
+            let entry = entries
+                .entry(id.clone())
+                .or_insert_with(|| KeyEntry::new(id, "token".to_string()));
+            if entry.label.is_none() {
+                entry.label = certificate.label;
+            }
+            if let Some(parsed) = certificate.certificate {
+                entry.subject = Some(parsed.subject);
+                entry.issuer = Some(parsed.issuer);
+                entry.not_after = Some(parsed.not_after);
+                entry.has_certificate = true;
+            }
+        }
+
+        warnings.extend(objects.warnings);
     }
 
-    for certificate in objects.certificates {
-        let Some(id) = certificate.id_hex else {
-            continue;
-        };
-        let entry = entries
-            .entry(id.clone())
-            .or_insert_with(|| KeyEntry::new(id));
-        if entry.label.is_none() {
-            entry.label = certificate.label;
-        }
-        if let Some(parsed) = certificate.certificate {
-            entry.subject = Some(parsed.subject);
-            entry.issuer = Some(parsed.issuer);
-            entry.not_after = Some(parsed.not_after);
-            entry.has_certificate = true;
+    // Collect file-based keys.
+    if let Some(ref file_service) = state.file_keys_service {
+        for file_key in file_service.list_keys() {
+            let entry = entries
+                .entry(file_key.key_id.clone())
+                .or_insert_with(|| KeyEntry::new(file_key.key_id.clone(), "file".to_string()));
+            if entry.label.is_none() {
+                entry.label = file_key.label;
+            }
+            if file_key.subject.is_some() {
+                entry.subject = file_key.subject;
+            }
+            if file_key.issuer.is_some() {
+                entry.issuer = file_key.issuer;
+            }
+            if file_key.not_after.is_some() {
+                entry.not_after = file_key.not_after;
+            }
+            if file_key.has_certificate {
+                entry.has_certificate = true;
+            }
+            entry.key_type = Some(file_key.key_type);
+            entry.bits = Some(file_key.bits);
         }
     }
 
     Ok(Json(KeysResponse {
         ok: true,
-        slot: objects.slot_id,
+        slot: state.slot,
         keys: entries.into_values().collect(),
-        warnings: objects.warnings,
+        warnings,
     }))
 }
 
@@ -249,13 +285,20 @@ pub struct SignRequest {
     /// The JSON payload to sign. It may be any JSON value.
     pub payload: Value,
     /// Token user PIN. Used for PKCS#11 login only and never logged.
-    pub pin: String,
+    #[serde(default)]
+    pub pin: Option<String>,
     /// CKA_ID of the private key. Required unless the caller knows a default.
     #[serde(default)]
     pub key_id: Option<String>,
     /// Optional override of the configured slot.
     #[serde(default)]
     pub slot: Option<u64>,
+    /// Passphrase for file-based keys. Not used for token keys.
+    #[serde(default)]
+    pub passphrase: Option<String>,
+    /// Where the key lives: `"token"` (PKCS#11) or `"file"` (on-disk PEM).
+    #[serde(default)]
+    pub source: Option<String>,
 }
 
 /// Sign a JSON payload and return `{"d": ..., "t": ..., "s": ...}`.
@@ -270,14 +313,8 @@ pub async fn sign(
             "Select a signing key before submitting the payload.",
         )));
     }
-    if request.pin.is_empty() {
-        return Err(ApiError(AppError::bad_request(
-            "pin_required",
-            "Enter the token user PIN in the signing window.",
-        )));
-    }
 
-    let slot = request.slot.unwrap_or(state.slot);
+    let source = request.source.as_deref().unwrap_or("token");
     let t = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_err(|error| {
@@ -295,7 +332,98 @@ pub async fn sign(
         )))
     })?;
 
-    let pin = request.pin;
+    let key_id_for_log = key_id.clone();
+
+    if source == "file" {
+        // File-based key signing.
+        let passphrase = request
+            .passphrase
+            .as_deref()
+            .unwrap_or_default()
+            .to_owned();
+        if passphrase.is_empty() {
+            return Err(ApiError(AppError::bad_request(
+                "passphrase_required",
+                "Enter the passphrase for the file-based key.",
+            )));
+        }
+
+        let file_service = state
+            .file_keys_service
+            .clone()
+            .ok_or_else(|| {
+                ApiError(AppError::new(
+                    "file_keys_unavailable",
+                    "File-based keys are not configured.",
+                ))
+            })?;
+
+        let loaded = tokio::task::spawn_blocking(move || {
+            file_service.load_key(&key_id, &passphrase).map_err(|err| match err {
+                crate::pki::file_keys::FileKeyError::NotFound => ApiError(AppError::not_found(
+                    "key_not_found",
+                    err.message(&key_id),
+                )),
+                crate::pki::file_keys::FileKeyError::DecryptFailed => ApiError(
+                    AppError::bad_request("invalid_passphrase", err.message(&key_id)),
+                ),
+                crate::pki::file_keys::FileKeyError::ReadFailed => ApiError(
+                    AppError::internal(err.message(&key_id)),
+                ),
+            })
+        })
+        .await
+        .map_err(|error| {
+            ApiError(AppError::internal(format!(
+                "The file key worker failed: {error}"
+            )))
+        })??;
+
+        // Sign locally using the rsa crate.
+        let signing_result = tokio::task::spawn_blocking(move || {
+            use rsa::signature::{RandomizedSigner, SignatureEncoding};
+            use rand::rngs::OsRng;
+
+            let signing_key = rsa::pkcs1v15::SigningKey::<sha2_v10::Sha256>::new(loaded.private_key);
+            let signature = signing_key.sign_with_rng(&mut OsRng, message.as_bytes());
+            Ok::<_, ApiError>(signature.to_vec())
+        })
+        .await
+        .map_err(|error| {
+            ApiError(AppError::internal(format!(
+                "The signing worker failed: {error}"
+            )))
+        })??;
+
+        let signature_base64 = base64::Engine::encode(
+            &base64::engine::general_purpose::STANDARD,
+            &signing_result,
+        );
+
+        tracing::info!(
+            key_id = %key_id_for_log,
+            source = "file",
+            bytes = signature_base64.len(),
+            "signed a JSON payload (file key)"
+        );
+
+        return Ok(Json(SignedEnvelope {
+            d: request.payload,
+            t,
+            s: signature_base64,
+        }));
+    }
+
+    // PKCS#11 token signing (original path).
+    if request.pin.as_ref().map_or(true, |p| p.is_empty()) {
+        return Err(ApiError(AppError::bad_request(
+            "pin_required",
+            "Enter the token user PIN in the signing window.",
+        )));
+    }
+
+    let slot = request.slot.unwrap_or(state.slot);
+    let pin = request.pin.unwrap_or_default();
     let key_id_for_log = key_id.clone();
     let result = run_blocking(&state, move |service| {
         service.sign(slot, &pin, &key_id, &message, "SHA256-RSA-PKCS")

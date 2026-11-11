@@ -20,7 +20,7 @@ use axum::{
 use clap::Parser;
 use tracing_subscriber::{EnvFilter, layer::SubscriberExt, util::SubscriberInitExt};
 
-use crate::{api::AppState, pki::token::TokenService};
+use crate::{api::AppState, pki::token::TokenService, pki::file_keys::FileKeyService};
 
 #[derive(Parser, Debug)]
 #[command(
@@ -53,6 +53,14 @@ struct Args {
         value_name = "SLOT"
     )]
     slot: u64,
+
+    /// Directory containing file-based keys (.key / .crt pairs).
+    #[arg(
+        long,
+        env = "JSONSIGNER_KEYS_DIR",
+        value_name = "DIR"
+    )]
+    keys_dir: Option<PathBuf>,
 }
 
 #[tokio::main]
@@ -91,11 +99,30 @@ async fn main() {
         }
     };
 
+    let file_keys_service = args
+        .keys_dir
+        .clone()
+        .or_else(discover_keys_dir)
+        .and_then(|p| FileKeyService::scan(p).map(|s| Arc::new(s)));
+
+    if let Some(ref service) = file_keys_service {
+        let keys = service.list_keys();
+        tracing::info!(
+            keys_dir = %args.keys_dir
+                .as_ref()
+                .map(|p| p.display().to_string())
+                .unwrap_or_else(|| discover_keys_dir().map(|p| p.display().to_string()).unwrap_or_default()),
+            file_key_count = keys.len(),
+            "file-based keys scanned"
+        );
+    }
+
     let state = Arc::new(AppState {
         service,
         module_path,
         module_error,
         slot: args.slot,
+        file_keys_service,
         started_at: Instant::now(),
     });
 
@@ -177,6 +204,10 @@ fn print_startup(address: &SocketAddr, state: &AppState) {
     if let Some(error) = &state.module_error {
         println!("  Module error: {error}");
     }
+    if let Some(ref service) = state.file_keys_service {
+        let keys = service.list_keys();
+        println!("  Keys:   {} file-based key(s) in {}", keys.len(), service.keys_dir.display());
+    }
     println!("  Press Ctrl+C to stop.");
 }
 
@@ -198,5 +229,20 @@ fn discover_module() -> Option<PathBuf> {
     candidates
         .into_iter()
         .find(|candidate| candidate.is_file())
+        .and_then(|candidate| candidate.canonicalize().ok())
+}
+
+fn discover_keys_dir() -> Option<PathBuf> {
+    let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+    let manifest = Path::new(env!("CARGO_MANIFEST_DIR")).to_path_buf();
+
+    let candidates = [
+        cwd.join("keys"),
+        manifest.join("keys"),
+    ];
+
+    candidates
+        .into_iter()
+        .find(|candidate| candidate.is_dir())
         .and_then(|candidate| candidate.canonicalize().ok())
 }

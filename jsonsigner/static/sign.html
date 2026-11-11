@@ -138,8 +138,10 @@
         <input id="manual-key" placeholder="01" autocomplete="off" spellcheck="false">
       </div>
 
-      <label for="pin">Token PIN</label>
+      <label for="pin" id="pin-label">Token PIN</label>
       <input id="pin" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="numeric">
+      <label for="passphrase" id="passphrase-label" hidden>Passphrase</label>
+      <input id="passphrase" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" hidden>
 
       <div class="actions">
         <button id="sign" type="button" disabled>Sign</button>
@@ -199,12 +201,27 @@
       }
 
       function updateSignButton() {
+        const keyId = selectedKeyId();
+        const source = getKeySource(keyId);
+        const hasCredential = source === "file"
+          ? el("passphrase").value.length > 0
+          : el("pin").value.length > 0;
         const ready = state.hasPayload
           && !state.signed
           && !state.signing
-          && Boolean(selectedKeyId())
-          && el("pin").value.length > 0;
+          && Boolean(keyId)
+          && hasCredential;
         el("sign").disabled = !ready;
+      }
+
+      function getKeySource(keyId) {
+        const select = el("key");
+        for (const option of select.options) {
+          if (option.value === keyId) {
+            return option.dataset.source || "token";
+          }
+        }
+        return "token";
       }
 
       function renderPayload(value) {
@@ -249,8 +266,10 @@
             for (const key of keys) {
               const option = document.createElement("option");
               option.value = key.key_id;
+              option.dataset.source = key.source || "token";
               const label = key.label ? key.label : "unlabeled";
-              option.textContent = key.key_id + " · " + label +
+              const sourceTag = key.source === "file" ? "file" : "token";
+              option.textContent = key.key_id + " · " + label + " · " + sourceTag +
                 (key.subject ? " · " + key.subject : "");
               if (key.subject) option.title = key.subject;
               select.appendChild(option);
@@ -275,23 +294,42 @@
         if (state.signing || state.signed || !state.hasPayload) return;
 
         const keyId = selectedKeyId();
-        const pin = el("pin").value;
+        const source = getKeySource(keyId);
         if (!keyId) {
           showStatus("Select a signing key.", "error");
-          return;
-        }
-        if (!pin) {
-          showStatus("Enter the token PIN.", "error");
           return;
         }
 
         state.signing = true;
         const button = el("sign");
         button.textContent = "Signing…";
-        showStatus("Waiting for the token. Do not remove the dongle.", "busy");
+        if (source === "file") {
+          showStatus("Decrypting the key and signing…", "busy");
+        } else {
+          showStatus("Waiting for the token. Do not remove the dongle.", "busy");
+        }
         updateSignButton();
 
         try {
+          const bodyObj = {
+            payload: payloadValue(),
+            key_id: keyId,
+            source: source
+          };
+          if (source === "file") {
+            bodyObj.passphrase = el("passphrase").value;
+            if (!bodyObj.passphrase) {
+              showStatus("Enter the passphrase for the file-based key.", "error");
+              return;
+            }
+          } else {
+            bodyObj.pin = el("pin").value;
+            if (!bodyObj.pin) {
+              showStatus("Enter the token PIN.", "error");
+              return;
+            }
+          }
+
           const response = await fetch("/api/sign", {
             method: "POST",
             cache: "no-store",
@@ -299,11 +337,7 @@
               "Content-Type": "application/json",
               Accept: "application/json"
             },
-            body: JSON.stringify({
-              payload: payloadValue(),
-              pin: pin,
-              key_id: keyId
-            })
+            body: JSON.stringify(bodyObj)
           });
           const body = await response.json().catch(() => ({}));
           if (!response.ok || !body.s) {
@@ -319,9 +353,10 @@
         } catch (error) {
           showStatus(String(error.message || error), "error");
         } finally {
-          // Do not keep the PIN around, and do not allow an accidental silent
+          // Do not keep credentials around, and do not allow an accidental silent
           // retry after a failed attempt.
           el("pin").value = "";
+          el("passphrase").value = "";
           state.signing = false;
           button.textContent = "Sign";
           updateSignButton();
@@ -341,9 +376,19 @@
         window.close();
       }
 
-      el("key").addEventListener("change", updateSignButton);
+      el("key").addEventListener("change", () => {
+        updateSignButton();
+        // Show/hide passphrase field based on key source.
+        const keyId = el("key").value;
+        const source = getKeySource(keyId);
+        el("pin-label").hidden = source === "file";
+        el("pin").hidden = source === "file";
+        el("passphrase-label").hidden = source !== "file";
+        el("passphrase").hidden = source !== "file";
+      });
       el("manual-key").addEventListener("input", updateSignButton);
       el("pin").addEventListener("input", updateSignButton);
+      el("passphrase").addEventListener("input", updateSignButton);
       el("sign").addEventListener("click", sign);
       el("cancel").addEventListener("click", cancel);
 
@@ -372,7 +417,7 @@
           return;
         }
         renderPayload(message.payload);
-        showStatus("Review the payload, choose a key, and enter the token PIN.", "info");
+        showStatus("Review the payload, choose a key, and enter the PIN or passphrase.", "info");
       });
 
       loadKeys();

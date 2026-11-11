@@ -9,6 +9,7 @@
 
 pub mod cert;
 pub mod error;
+pub mod file_keys;
 /// The token layer carries the full CLI feature set (PIN info, label changes,
 /// key generation, certificate import). The HTTP service only uses signing and
 /// certificate listing, so the rest is intentionally unused here.

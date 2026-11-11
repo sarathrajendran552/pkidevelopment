@@ -12,9 +12,17 @@ clap = { version = "4.5", features = ["derive", "env"] }
 cryptoki = "0.12.1"
 hex = "0.4.3"
 libc = "0.2"
+md-5 = "0.10"
+digest = "0.10"
+aes = "0.8"
+cipher = "0.4"
+pem = "3.0"
+rand = "0.8"
+rsa = { version = "0.9", features = ["pem"] }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
 sha2 = "0.11.1"
+sha2_v10 = { package = "sha2", version = "0.10", features = ["oid"] }
 tokio = { version = "1.54.1", features = ["full"] }
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
