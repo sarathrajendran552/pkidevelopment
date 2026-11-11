@@ -1,0 +1,21 @@
+services:
+  vuejsonsigntester:
+    build:
+      context: .
+      args:
+        VITE_JSONSIGNER_URL: ${VITE_JSONSIGNER_URL:-http://127.0.0.1:5050}
+    image: vuejsonsigntester:latest
+    container_name: vuejsonsigntester
+    ports:
+      - "7070:7070"
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - fetch('http://127.0.0.1:7070/').then(r => { if (!r.ok) process.exit(1) }).catch(() => process.exit(1))
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s

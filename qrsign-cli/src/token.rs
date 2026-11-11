@@ -84,6 +84,17 @@ pub struct KeySummary {
     pub ec_params_der_hex: Option<String>,
 }
 
+/// RSA public-key material read directly from the token.
+#[derive(Debug, Clone)]
+pub struct TokenRsaPublicKey {
+    pub slot_id: u64,
+    pub id_hex: String,
+    pub label: Option<String>,
+    pub modulus: Vec<u8>,
+    pub public_exponent: Vec<u8>,
+    pub key_bits: usize,
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct CertificateEntry {
     pub id_hex: Option<String>,
@@ -1231,6 +1242,173 @@ impl TokenService {
         )
     }
 
+    /// Read an RSA public key by CKA_ID or label without touching private material.
+    pub fn read_rsa_public_key(
+        &self,
+        slot_id: u64,
+        pin: Option<&str>,
+        key_id: Option<&str>,
+        label: Option<&str>,
+    ) -> Result<TokenRsaPublicKey, AppError> {
+        let id = key_id.map(parse_hex_id).transpose()?;
+        let _guard = self.lock();
+        let slot = self.slot(slot_id)?;
+
+        self.with_session(slot, false, pin, "Reading the public key", |session| {
+            let mut template = vec![Attribute::Class(ObjectClass::PUBLIC_KEY)];
+            if let Some(id) = &id {
+                template.push(Attribute::Id(id.clone()));
+            }
+            if let Some(label) = label {
+                template.push(Attribute::Label(label.as_bytes().to_vec()));
+            }
+
+            let handles = session
+                .find_objects(&template)
+                .map_err(|error| AppError::from_cryptoki(error, "Finding the public key object"))?;
+            let handle = match handles.as_slice() {
+                [handle] => *handle,
+                [] => {
+                    let description = match (&id, label) {
+                        (Some(id), _) => format!("CKA_ID {}", format_hex_id(id)),
+                        (None, Some(label)) => format!("label {label:?}"),
+                        (None, None) => "the supplied selector".to_string(),
+                    };
+                    return Err(AppError::not_found(
+                        "public_key_not_found",
+                        format!("No public key with {description} exists on the token."),
+                    )
+                    .with_hint("Run `qrsign-cli objects` to list public keys and their CKA_IDs."));
+                }
+                _ => {
+                    return Err(AppError::conflict(
+                        "public_key_ambiguous",
+                        "More than one public key matches that selector.",
+                    )
+                    .with_hint("Select the key with `--id <HEX>` instead."));
+                }
+            };
+
+            let attributes = session
+                .get_attributes(
+                    handle,
+                    &[
+                        AttributeType::Id,
+                        AttributeType::Label,
+                        AttributeType::KeyType,
+                        AttributeType::Modulus,
+                        AttributeType::PublicExponent,
+                    ],
+                )
+                .map_err(|error| AppError::from_cryptoki(error, "Reading the public key"))?;
+
+            let mut object_id = None;
+            let mut object_label = None;
+            let mut is_rsa = None;
+            let mut modulus = None;
+            let mut public_exponent = None;
+
+            for attribute in attributes {
+                match attribute {
+                    Attribute::Id(bytes) => object_id = Some(bytes),
+                    Attribute::Label(bytes) => {
+                        object_label = Some(String::from_utf8_lossy(&bytes).to_string())
+                    }
+                    Attribute::KeyType(kind) => is_rsa = Some(matches!(kind, KeyType::RSA)),
+                    Attribute::Modulus(bytes) => modulus = Some(bytes),
+                    Attribute::PublicExponent(bytes) => public_exponent = Some(bytes),
+                    _ => {}
+                }
+            }
+
+            if is_rsa == Some(false) {
+                return Err(AppError::unprocessable(
+                    "unsupported_key_type",
+                    "The selected public key is not an RSA key.",
+                )
+                .with_hint(
+                    "This token only supports RSA keys. Run `qrsign-cli objects` to inspect it.",
+                ));
+            }
+
+            let modulus = modulus.filter(|value| !value.is_empty()).ok_or_else(|| {
+                AppError::not_found(
+                    "public_key_not_found",
+                    "The selected public key does not expose CKA_MODULUS.",
+                )
+            })?;
+            let public_exponent = public_exponent
+                .filter(|value| !value.is_empty())
+                .ok_or_else(|| {
+                    AppError::not_found(
+                        "public_key_not_found",
+                        "The selected public key does not expose CKA_PUBLIC_EXPONENT.",
+                    )
+                })?;
+
+            let object_id = object_id.or(id).ok_or_else(|| {
+                AppError::not_found(
+                    "public_key_not_found",
+                    "The selected public key has no CKA_ID.",
+                )
+            })?;
+
+            Ok(TokenRsaPublicKey {
+                slot_id,
+                id_hex: format_hex_id(&object_id),
+                label: object_label,
+                key_bits: significant_bits(&modulus),
+                modulus,
+                public_exponent,
+            })
+        })
+    }
+
+    /// Sign arbitrary bytes with `CKM_SHA256_RSA_PKCS` for certificate and CSR construction.
+    pub fn sign_raw_sha256_rsa_pkcs(
+        &self,
+        slot_id: u64,
+        pin: &str,
+        key_id: &[u8],
+        data: &[u8],
+    ) -> Result<Vec<u8>, AppError> {
+        validate_login_pin(pin)?;
+        if key_id.is_empty() {
+            return Err(AppError::bad_request(
+                "invalid_object_id",
+                "The CKA_ID cannot be empty.",
+            ));
+        }
+
+        let _guard = self.lock();
+        let slot = self.slot(slot_id)?;
+
+        self.with_session(
+            slot,
+            true,
+            Some(pin),
+            "Signing the certificate data",
+            |session| {
+                let handles = session
+                    .find_objects(&[
+                        Attribute::Class(ObjectClass::PRIVATE_KEY),
+                        Attribute::Id(key_id.to_vec()),
+                    ])
+                    .map_err(|error| AppError::from_cryptoki(error, "Finding the private key"))?;
+                let key = handles.first().copied().ok_or_else(|| {
+                    AppError::not_found(
+                        "key_not_found",
+                        "No private key with that CKA_ID exists on the token.",
+                    )
+                })?;
+
+                session
+                    .sign(&Mechanism::Sha256RsaPkcs, key, data)
+                    .map_err(|error| AppError::from_cryptoki(error, "Signing the certificate data"))
+            },
+        )
+    }
+
     pub fn change_pin(
         &self,
         slot_id: u64,
@@ -1713,6 +1891,13 @@ fn strip_leading_zeroes(bytes: &[u8]) -> &[u8] {
         .position(|byte| *byte != 0)
         .unwrap_or(bytes.len());
     &bytes[first_significant..]
+}
+
+fn significant_bits(bytes: &[u8]) -> usize {
+    match strip_leading_zeroes(bytes).split_first() {
+        Some((first, rest)) => rest.len() * 8 + (8 - first.leading_zeros() as usize),
+        None => 0,
+    }
 }
 
 pub fn parse_hex_id(value: &str) -> Result<Vec<u8>, AppError> {

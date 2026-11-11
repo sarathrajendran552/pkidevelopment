@@ -2,10 +2,13 @@ mod cert;
 mod error;
 mod token;
 mod usb;
+mod x509;
 
 use std::{
-    env, fs,
-    io::{self, Read},
+    env,
+    fmt::Write as _,
+    fs,
+    io::{self, Read, Write},
     path::{Path, PathBuf},
 };
 
@@ -44,6 +47,9 @@ Examples:
   qrsign-cli cert list --pin 12345678
   qrsign-cli cert show --slot 1 --id 01
   qrsign-cli cert show --slot 1 --id 01 --pem
+  qrsign-cli key export --id 01 --out public-key.pem
+  qrsign-cli cert csr --id 01 --subject \"CN=Test User,O=Local,C=IN\" --out request.csr
+  qrsign-cli cert self-sign --id 01 --subject \"CN=Test User,O=Local,C=IN\" --out cert.pem
   qrsign-cli keygen rsa --label \"Demo key\" --bits 2048
   qrsign-cli sign --key-id 01 --message \"hello\"
   qrsign-cli sign --key-id 01 --message-file message.txt --signature-out message.sig
@@ -59,7 +65,8 @@ Use --help on any subcommand for its specific arguments.";
     about = "Command-line PKCS#11 workbench for the Feitian ePass2003 / HYP2003",
     long_about = "A CLI equivalent of the qrsign web application. It drives the vendor \
                   PKCS#11 module directly, lists token objects, generates RSA keys, attempts \
-                  EC generation, imports certificates, signs messages, changes PINs, reads \
+                  EC generation, imports certificates, exports public keys, creates PKCS#10 \
+                  requests and self-signed certificates, signs messages, changes PINs, reads \
                   vendor PIN retry counters, renames the token without erasing objects, and \
                   can initialize the token with an explicit destructive-operation guard.",
     after_help = AFTER_HELP
@@ -101,6 +108,10 @@ enum Command {
     /// Key operations
     #[command(subcommand)]
     Keygen(KeygenCommand),
+
+    /// Public-key operations
+    #[command(subcommand)]
+    Key(KeyCommand),
 
     /// Sign a text message with a token private key
     Sign(SignArgs),
@@ -147,6 +158,12 @@ enum CertCommand {
 
     /// Import a certificate (PEM, base64 DER, or raw DER)
     Import(CertImportArgs),
+
+    /// Create a PKCS#10 certificate signing request for a token key
+    Csr(CertCsrArgs),
+
+    /// Create a self-signed X.509 certificate with a token key
+    SelfSign(CertSelfSignArgs),
 }
 
 #[derive(Args, Debug)]
@@ -236,6 +253,107 @@ impl CertFormat {
             Self::Base64 | Self::Der => Some("base64"),
         }
     }
+}
+
+#[derive(Args, Debug)]
+struct CertCsrArgs {
+    /// PKCS#11 slot ID
+    #[arg(short, long, default_value_t = 1, value_name = "SLOT")]
+    slot: u64,
+
+    #[command(flatten)]
+    pin: PinOption,
+
+    /// CKA_ID of the private key
+    #[arg(long, value_name = "HEX")]
+    id: String,
+
+    /// Subject distinguished name in RFC 4514 form
+    #[arg(long, value_name = "DN")]
+    subject: String,
+
+    /// Output file. Use - for stdout. Default: request.csr (or request.der).
+    #[arg(long, value_name = "FILE")]
+    out: Option<PathBuf>,
+
+    /// Write DER instead of PEM
+    #[arg(long)]
+    der: bool,
+}
+
+#[derive(Args, Debug)]
+struct CertSelfSignArgs {
+    /// PKCS#11 slot ID
+    #[arg(short, long, default_value_t = 1, value_name = "SLOT")]
+    slot: u64,
+
+    #[command(flatten)]
+    pin: PinOption,
+
+    /// CKA_ID of the private key
+    #[arg(long, value_name = "HEX")]
+    id: String,
+
+    /// Subject distinguished name in RFC 4514 form
+    #[arg(long, value_name = "DN")]
+    subject: String,
+
+    /// Validity period in days (1 to 3650)
+    #[arg(long, default_value_t = 365, value_name = "DAYS")]
+    days: u64,
+
+    /// Output file. Use - for stdout. Default: selfsigned-cert.pem (or .der).
+    #[arg(long, value_name = "FILE")]
+    out: Option<PathBuf>,
+
+    /// Write DER instead of PEM
+    #[arg(long)]
+    der: bool,
+
+    /// Also import the generated certificate onto the token
+    #[arg(long)]
+    import: bool,
+
+    /// Label for the imported certificate object
+    #[arg(long, default_value = "Self-signed certificate", value_name = "LABEL")]
+    label: String,
+
+    /// Replace an existing certificate with the same CKA_ID when importing
+    #[arg(long, requires = "import")]
+    replace: bool,
+}
+
+#[derive(Subcommand, Debug)]
+enum KeyCommand {
+    /// Export the token RSA public key as X.509 SubjectPublicKeyInfo
+    Export(KeyExportArgs),
+}
+
+#[derive(Args, Debug)]
+#[command(group(ArgGroup::new("selector").args(["id", "label"]).required(true).multiple(false)))]
+struct KeyExportArgs {
+    /// PKCS#11 slot ID
+    #[arg(short, long, default_value_t = 1, value_name = "SLOT")]
+    slot: u64,
+
+    #[command(flatten)]
+    pin: PinOption,
+
+    /// CKA_ID of the public key
+    #[arg(long, value_name = "HEX")]
+    id: Option<String>,
+
+    /// Label of the public key
+    #[arg(long, value_name = "LABEL")]
+    label: Option<String>,
+
+    /// Output file. Use - for stdout. Default: public-key.pem (or public-key.der).
+    #[arg(long, value_name = "FILE")]
+    out: Option<PathBuf>,
+
+    /// Write DER instead of PEM
+    #[arg(long)]
+    der: bool,
 }
 
 #[derive(Subcommand, Debug)]
@@ -485,6 +603,41 @@ struct CertShowOutput<'a> {
     certificate: &'a CertificateEntry,
 }
 
+#[derive(Serialize)]
+struct KeyExportOutput {
+    slot_id: u64,
+    key_id_hex: String,
+    label: Option<String>,
+    key_type: &'static str,
+    key_bits: usize,
+    format: &'static str,
+    output: String,
+    pem: String,
+    der_base64: String,
+}
+
+#[derive(Serialize)]
+struct CsrOutput {
+    slot_id: u64,
+    key_id_hex: String,
+    subject: String,
+    signature_algorithm: &'static str,
+    format: &'static str,
+    output: String,
+    pem: String,
+    der_base64: String,
+}
+
+#[derive(Serialize)]
+struct SelfSignedOutput {
+    slot_id: u64,
+    key_id_hex: String,
+    format: &'static str,
+    output: String,
+    certificate: cert::ParsedCertificate,
+    imported: Option<CertificateImportResult>,
+}
+
 #[cfg(unix)]
 fn reset_sigpipe() {
     // Ordinary CLI behavior: let a closed pipe terminate output quietly instead
@@ -526,6 +679,7 @@ fn run(cli: Cli) -> Result<(), AppError> {
         Command::Curves => cmd_curves(json),
         Command::Cert(command) => cmd_cert(module_path.as_deref(), command, json),
         Command::Keygen(command) => cmd_keygen(module_path.as_deref(), command, json),
+        Command::Key(command) => cmd_key(module_path.as_deref(), command, json),
         Command::Sign(args) => cmd_sign(module_path.as_deref(), args, json),
         Command::Pin(command) => cmd_pin(module_path.as_deref(), command, json),
         Command::Token(command) => cmd_token(module_path.as_deref(), command, json),
@@ -668,6 +822,8 @@ fn cmd_cert(module: Option<&Path>, command: CertCommand, json: bool) -> Result<(
         }
         CertCommand::Show(args) => cmd_cert_show(module, args, json),
         CertCommand::Import(args) => cmd_cert_import(module, args, json),
+        CertCommand::Csr(args) => cmd_cert_csr(module, args, json),
+        CertCommand::SelfSign(args) => cmd_cert_self_sign(module, args, json),
     }
 }
 
@@ -730,6 +886,201 @@ fn cmd_cert_show(module: Option<&Path>, args: CertShowArgs, json: bool) -> Resul
         print_certificate_details(certificate, certificates.pin_used);
         Ok(())
     }
+}
+
+fn cmd_key(module: Option<&Path>, command: KeyCommand, json: bool) -> Result<(), AppError> {
+    match command {
+        KeyCommand::Export(args) => cmd_key_export(module, args, json),
+    }
+}
+
+fn cmd_key_export(module: Option<&Path>, args: KeyExportArgs, json: bool) -> Result<(), AppError> {
+    let service = open_service(module)?;
+    let pin = optional_pin(args.pin.pin);
+    let key = service.read_rsa_public_key(
+        args.slot,
+        pin.as_deref(),
+        args.id.as_deref(),
+        args.label.as_deref(),
+    )?;
+    let public_key = x509::rsa_public_key(&key)?;
+    let artifact = x509::encode_spki(&public_key)?;
+
+    let format = if args.der { "DER" } else { "PEM" };
+    let default_name = if args.der {
+        "public-key.der"
+    } else {
+        "public-key.pem"
+    };
+    let (output, to_stdout) =
+        write_pki_output(args.out.as_deref(), default_name, &artifact, args.der, json)?;
+
+    if json {
+        return print_json(&KeyExportOutput {
+            slot_id: key.slot_id,
+            key_id_hex: key.id_hex,
+            label: key.label,
+            key_type: "RSA",
+            key_bits: key.key_bits,
+            format,
+            output,
+            pem: artifact.pem,
+            der_base64: STANDARD.encode(&artifact.der),
+        });
+    }
+
+    let mut summary = String::new();
+    let _ = writeln!(
+        summary,
+        "Exported RSA public key for CKA_ID {} on slot {}",
+        key.id_hex, key.slot_id
+    );
+    if let Some(label) = &key.label {
+        let _ = writeln!(summary, "  Label: {label}");
+    }
+    let _ = writeln!(summary, "  Size: {} bits", key.key_bits);
+    let _ = writeln!(summary, "  Format: SPKI {format}");
+    let _ = writeln!(summary, "  Output: {output}");
+    emit_summary(&summary, to_stdout);
+    Ok(())
+}
+
+fn cmd_cert_csr(module: Option<&Path>, args: CertCsrArgs, json: bool) -> Result<(), AppError> {
+    x509::validate_subject(&args.subject)?;
+    let service = open_service(module)?;
+    let pin = resolve_pin(args.pin.pin, &["QRSIGN_PIN"], "Token user PIN", "--pin")?;
+    let key = service.read_rsa_public_key(args.slot, Some(&pin), Some(&args.id), None)?;
+    let built = x509::build_csr(&service, args.slot, &pin, &key, &args.subject)?;
+
+    let format = if args.der { "DER" } else { "PEM" };
+    let default_name = if args.der {
+        "request.der"
+    } else {
+        "request.csr"
+    };
+    let (output, to_stdout) = write_pki_output(
+        args.out.as_deref(),
+        default_name,
+        &built.artifact,
+        args.der,
+        json,
+    )?;
+
+    if json {
+        return print_json(&CsrOutput {
+            slot_id: key.slot_id,
+            key_id_hex: key.id_hex,
+            subject: built.subject,
+            signature_algorithm: "sha256WithRSAEncryption",
+            format,
+            output,
+            pem: built.artifact.pem,
+            der_base64: STANDARD.encode(&built.artifact.der),
+        });
+    }
+
+    let mut summary = String::new();
+    let _ = writeln!(
+        summary,
+        "Created a PKCS#10 certificate signing request for CKA_ID {} on slot {}",
+        key.id_hex, key.slot_id
+    );
+    let _ = writeln!(summary, "  Subject: {}", built.subject);
+    let _ = writeln!(summary, "  Signature: sha256WithRSAEncryption");
+    let _ = writeln!(summary, "  Format: {format}");
+    let _ = writeln!(summary, "  Output: {output}");
+    let _ = writeln!(
+        summary,
+        "Submit this CSR to your CA. The CA will issue the certificate for the token key."
+    );
+    emit_summary(&summary, to_stdout);
+    Ok(())
+}
+
+fn cmd_cert_self_sign(
+    module: Option<&Path>,
+    args: CertSelfSignArgs,
+    json: bool,
+) -> Result<(), AppError> {
+    if !(1..=3650).contains(&args.days) {
+        return Err(AppError::bad_request(
+            "invalid_validity",
+            "The validity period must be between 1 and 3650 days.",
+        ));
+    }
+    x509::validate_subject(&args.subject)?;
+
+    let service = open_service(module)?;
+    let pin = resolve_pin(args.pin.pin, &["QRSIGN_PIN"], "Token user PIN", "--pin")?;
+    let key = service.read_rsa_public_key(args.slot, Some(&pin), Some(&args.id), None)?;
+    let artifact =
+        x509::build_self_signed(&service, args.slot, &pin, &key, &args.subject, args.days)?;
+    let certificate = cert::parse_certificate(&artifact.der)?;
+
+    let format = if args.der { "DER" } else { "PEM" };
+    let default_name = if args.der {
+        "selfsigned-cert.der"
+    } else {
+        "selfsigned-cert.pem"
+    };
+    let (output, to_stdout) =
+        write_pki_output(args.out.as_deref(), default_name, &artifact, args.der, json)?;
+
+    let imported = if args.import {
+        Some(service.import_certificate(
+            args.slot,
+            &pin,
+            &args.label,
+            Some(&key.id_hex),
+            &artifact.pem,
+            Some("pem"),
+            args.replace,
+        )?)
+    } else {
+        None
+    };
+
+    if json {
+        return print_json(&SelfSignedOutput {
+            slot_id: key.slot_id,
+            key_id_hex: key.id_hex,
+            format,
+            output,
+            certificate,
+            imported,
+        });
+    }
+
+    let mut summary = String::new();
+    let _ = writeln!(
+        summary,
+        "Created a self-signed certificate for CKA_ID {} on slot {}",
+        key.id_hex, key.slot_id
+    );
+    let _ = writeln!(summary, "  Subject: {}", certificate.subject);
+    let _ = writeln!(summary, "  Issuer: {}", certificate.issuer);
+    let _ = writeln!(summary, "  Serial: {}", certificate.serial);
+    let _ = writeln!(
+        summary,
+        "  Validity: {} -> {}",
+        certificate.not_before, certificate.not_after
+    );
+    let _ = writeln!(summary, "  SHA-256: {}", certificate.sha256_fingerprint);
+    let _ = writeln!(summary, "  Format: {format}");
+    let _ = writeln!(summary, "  Output: {output}");
+    if let Some(result) = &imported {
+        let _ = writeln!(
+            summary,
+            "  Imported onto the token with label {:?} and CKA_ID {}",
+            result.label, result.id_hex
+        );
+    }
+    let _ = writeln!(
+        summary,
+        "Note: a self-signed certificate is for local testing only. Public CAs and most applications will not trust it."
+    );
+    emit_summary(&summary, to_stdout);
+    Ok(())
 }
 
 fn cmd_cert_import(
@@ -1248,6 +1599,62 @@ fn normalize_curve(value: &str) -> String {
         "p521" | "p-521" | "secp521r1" => "P-521 (secp521r1)".to_string(),
         "k256" | "secp256k1" => "secp256k1".to_string(),
         _ => value.trim().to_string(),
+    }
+}
+
+fn write_pki_output(
+    explicit: Option<&Path>,
+    default_name: &str,
+    artifact: &x509::BuiltArtifact,
+    der: bool,
+    json: bool,
+) -> Result<(String, bool), AppError> {
+    let path = explicit
+        .map(Path::to_path_buf)
+        .unwrap_or_else(|| PathBuf::from(default_name));
+
+    if path == Path::new("-") {
+        if !json {
+            if der {
+                io::stdout().write_all(&artifact.der).map_err(|error| {
+                    AppError::new(
+                        "file_write_error",
+                        format!("Could not write DER data to stdout: {error}"),
+                    )
+                })?;
+            } else {
+                reset_sigpipe();
+                print!("{}", artifact.pem);
+            }
+            io::stdout().flush().map_err(|error| {
+                AppError::new(
+                    "file_write_error",
+                    format!("Could not flush stdout: {error}"),
+                )
+            })?;
+        }
+        return Ok(("-".to_string(), true));
+    }
+
+    let bytes: &[u8] = if der {
+        &artifact.der
+    } else {
+        artifact.pem.as_bytes()
+    };
+    fs::write(&path, bytes).map_err(|error| {
+        AppError::new(
+            "file_write_error",
+            format!("Could not write {}: {error}", path.display()),
+        )
+    })?;
+    Ok((path.display().to_string(), false))
+}
+
+fn emit_summary(summary: &str, to_stdout: bool) {
+    if to_stdout {
+        eprint!("{summary}");
+    } else {
+        print!("{summary}");
     }
 }
 

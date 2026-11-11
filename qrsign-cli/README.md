@@ -17,6 +17,12 @@ project, its browser UI, and its Python demo remain unchanged.
 - Import certificates from PEM, base64 DER, raw DER, a file, or stdin.
 - Match an imported certificate to an on-token RSA public key by CKA_ID or RSA
   modulus.
+- Export the token's RSA public key as an X.509 SubjectPublicKeyInfo in PEM or
+  DER, selected by CKA_ID or label.
+- Create a PKCS#10 certificate signing request (CSR) signed by the token key,
+  ready for submission to a CA such as eMudhra.
+- Create a self-signed v3 certificate for local testing, writing it to a file
+  by default and optionally importing it onto the token.
 - Generate RSA-1024 and RSA-2048 keypairs on the token.
 - Attempt EC keypair generation and report the vendor limitation clearly.
 - Explain why private-key import is not supported by this token.
@@ -39,6 +45,7 @@ The CLI reuses the token and certificate logic from the web app:
 | `src/cert.rs` | Copied from the web app. X.509 parsing, PEM, base64, and DER helpers. |
 | `src/usb.rs` | Copied from the web app. Linux sysfs detection for the Feitian dongle. |
 | `src/error.rs` | CLI-specific rewrite. Same descriptive error codes, hints, and PKCS#11 mapping, but no axum/HTTP dependency. |
+| `src/x509.rs` | CLI-specific pure-Rust X.509 construction (`x509-cert`, `rsa`, `der`). Builds the TBS DER locally and asks the token to sign it with `CKM_SHA256_RSA_PKCS`. |
 | `src/main.rs` | New CLI entry point using clap, rpassword, JSON output, module discovery, and command dispatch. |
 | `vendor/libcastle_v2.so.1.0.0` | Copy of the vendor PKCS#11 module used by the web app. |
 
@@ -103,6 +110,15 @@ QRSIGN_PIN='<TOKEN_USER_PIN>' ./target/release/qrsign-cli objects
 ./target/release/qrsign-cli cert show --id 01 --pem
 ./target/release/qrsign-cli cert show --id 01 --der-out cert.der
 
+# Export the token public key and create certificate material for the key.
+./target/release/qrsign-cli key export --id 01 --out public-key.pem
+./target/release/qrsign-cli cert csr --id 01 \
+  --subject "CN=Test User,O=Local Test,C=IN" --out request.csr
+
+# Local testing only. File output is the default; add --import to store it.
+./target/release/qrsign-cli cert self-sign --id 01 \
+  --subject "CN=Test User,O=Local Test,C=IN" --out selfsigned-cert.pem
+
 # Generate an RSA keypair. This creates a key only; issue/import a certificate
 # for the public key separately.
 ./target/release/qrsign-cli keygen rsa --label "Demo key" --bits 2048
@@ -166,8 +182,9 @@ Commands:
   slots    List PKCS#11 slots and token status
   objects  List certificates, public keys, and private keys
   curves   List EC curves accepted by `keygen ec`
-  cert     Certificate operations: list, show, import
+  cert     Certificate operations: list, show, import, csr, self-sign
   keygen   Key operations: rsa, ec, import-private
+  key      Public-key operations: export
   sign     Sign a text message with a token private key
   pin      PIN management: change, info
   token    Token metadata operations: label
@@ -324,6 +341,112 @@ If `--id` is omitted, the CLI asks the token layer to match the certificate's
 RSA public key to an existing public key on the token. If `--id` is supplied,
 that CKA_ID is used directly. `--replace` overwrites an existing certificate
 with the same CKA_ID; without it the command returns `certificate_exists`.
+
+### `cert csr`
+
+```bash
+qrsign-cli cert csr --id 01 --subject "CN=Test User,O=Local Test,C=IN"
+qrsign-cli cert csr --id 01 --subject "CN=Test User,O=Local Test,C=IN" --out request.csr
+qrsign-cli cert csr --id 01 --subject "CN=Test User,O=Local Test,C=IN" --out request.der --der
+qrsign-cli cert csr --id 01 --subject "CN=Test User,O=Local Test,C=IN" --out - --json
+```
+
+Creates a PKCS#10 certificate signing request for the token private key. The
+CSR is a normal SHA-256/RSA PKCS#1 v1.5 request and can be submitted to a CA
+such as eMudhra. The request contains the token's public key and the supplied
+subject; the CA adds the certificate extensions and returns the issued
+certificate.
+
+Options:
+
+- `--id <HEX>`: required CKA_ID of the token private key;
+- `--subject <DN>`: required RFC 4514 subject, for example
+  `CN=Test User,O=Local Test,C=IN`;
+- `--out <FILE>`: output file. The default is `request.csr`, or `request.der`
+  with `--der`. Use `-` to write the request to stdout;
+- `--der`: write DER instead of PEM;
+- `--pin`, `--slot`, `--json`.
+
+The command needs the token and PIN because the CSR signature is produced by
+the token private key. A CSR does not modify the token.
+
+### `cert self-sign`
+
+```bash
+qrsign-cli cert self-sign --id 01 --subject "CN=Test User,O=Local Test,C=IN"
+qrsign-cli cert self-sign --id 01 --subject "CN=Test User,O=Local Test,C=IN" --out cert.pem
+qrsign-cli cert self-sign --id 01 --subject "CN=Test User,O=Local Test,C=IN" --days 30 --der
+qrsign-cli cert self-sign --id 01 --subject "CN=Test User,O=Local Test,C=IN" --import --replace
+```
+
+Creates a self-signed v3 certificate signed by the token private key. This is
+useful for local testing, for exercising PKCS#11 certificate lookup, and for
+checking a key/certificate installation before a real CA-issued certificate
+arrives. It is **not** a substitute for a CA-issued DSC, and public CAs and most
+applications will not trust it.
+
+The default behaviour writes the certificate to a file and **does not modify
+the token**. `--import` explicitly asks the CLI to also create the certificate
+object on the token under the same CKA_ID, so `cert list`, `objects`, and
+PKCS#11 applications can see it. Use `--replace` together with `--import` to
+overwrite an existing certificate with that CKA_ID.
+
+Certificate profile:
+
+- X.509 v3, random 16-byte positive serial number;
+- issuer = subject;
+- `BasicConstraints` critical `CA:FALSE`;
+- `KeyUsage` critical `digitalSignature, nonRepudiation`;
+- subject key identifier and authority key identifier;
+- signature algorithm `sha256WithRSAEncryption`.
+
+Options:
+
+- `--id <HEX>`: required CKA_ID of the token private key;
+- `--subject <DN>`: required RFC 4514 subject;
+- `--days <DAYS>`: validity period, default `365`, allowed range `1..=3650`;
+- `--out <FILE>`: output file. The default is `selfsigned-cert.pem`, or
+  `selfsigned-cert.der` with `--der`. Use `-` for stdout;
+- `--der`: write DER instead of PEM;
+- `--import`: also import the finished certificate onto the token;
+- `--label <LABEL>`: label for the imported certificate object, default
+  `Self-signed certificate`;
+- `--replace`: replace an existing certificate with the same CKA_ID when
+  importing (requires `--import`);
+- `--pin`, `--slot`, `--json`.
+
+Even without `--import`, the token and PIN are needed because the certificate
+signature is produced by the token private key.
+
+### `key export`
+
+```bash
+qrsign-cli key export --id 01
+qrsign-cli key export --id 01 --out public-key.pem
+qrsign-cli key export --id 01 --der --out public-key.der
+qrsign-cli key export --label "Demo key" --out - --json
+```
+
+Exports the token's RSA public key as an X.509 SubjectPublicKeyInfo. The public
+key can be given to a verifier alongside a signature, or compared with the key
+inside an issued certificate.
+
+Select the key with exactly one of:
+
+- `--id <HEX>`: CKA_ID of the public key;
+- `--label <LABEL>`: label of the public key.
+
+Options:
+
+- `--out <FILE>`: output file. The default is `public-key.pem`, or
+  `public-key.der` with `--der`. Use `-` for stdout;
+- `--der`: write DER instead of PEM;
+- `--pin`: optional. Public keys are normally readable without a login;
+- `--slot`, `--json`.
+
+The private key is never exported. The token's private-key object is marked
+sensitive and non-extractable, and the vendor firmware rejects private-key
+import.
 
 ### `keygen rsa`
 
