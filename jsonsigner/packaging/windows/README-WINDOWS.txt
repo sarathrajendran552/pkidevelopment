@@ -55,6 +55,7 @@ from the token's CD-ROM and pass its module explicitly:
 Health check
 ------------
   curl http://127.0.0.1:5050/api/health
+  curl http://127.0.0.1:5050/api/status
   curl http://127.0.0.1:5050/api/slots
   curl http://127.0.0.1:5050/api/keys
 

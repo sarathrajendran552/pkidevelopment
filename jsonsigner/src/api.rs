@@ -170,6 +170,89 @@ pub async fn slots(State(state): State<Arc<AppState>>) -> Result<Json<SlotsRespo
 }
 
 #[derive(Debug, Serialize)]
+pub struct StatusResponse {
+    pub ok: bool,
+    /// PKCS#11 slots that currently report a token (a connected signing device).
+    pub devices: usize,
+    /// Total X.509 certificates found on tokens and in the keys directory.
+    pub certificates: usize,
+    pub token_certificates: usize,
+    pub file_certificates: usize,
+    pub warnings: Vec<String>,
+}
+
+/// Summarize what the service can see right now: connected token devices and
+/// certificates on tokens or in the file-based keys directory.
+///
+/// The landing page uses this instead of loading the full key list. Token
+/// failures become warnings so file-based counts are still returned.
+pub async fn status(State(state): State<Arc<AppState>>) -> Json<StatusResponse> {
+    let mut devices = 0;
+    let mut token_certificates = 0;
+    let mut warnings = Vec::new();
+
+    if state.service.is_some() {
+        let slot = state.slot;
+        match run_blocking(&state, move |service| {
+            let mut warnings = Vec::new();
+
+            let devices = match service.slots() {
+                Ok(slots) => slots.into_iter().filter(|slot| slot.token_present).count(),
+                Err(error) => {
+                    warnings.push(format!("{}: {}", error.code, error.message));
+                    0
+                }
+            };
+
+            let token_certificates = match service.list_objects(slot, None) {
+                Ok(objects) => {
+                    warnings.extend(objects.warnings);
+                    objects.certificates.len()
+                }
+                Err(error) => {
+                    warnings.push(format!("{}: {}", error.code, error.message));
+                    0
+                }
+            };
+
+            Ok::<_, AppError>((devices, token_certificates, warnings))
+        })
+        .await
+        {
+            Ok((found_devices, found_certificates, found_warnings)) => {
+                devices = found_devices;
+                token_certificates = found_certificates;
+                warnings.extend(found_warnings);
+            }
+            Err(error) => warnings.push(format!("{}: {}", error.0.code, error.0.message)),
+        }
+    } else if let Some(error) = &state.module_error {
+        warnings.push(error.clone());
+    }
+
+    let file_certificates = state
+        .file_keys_service
+        .as_ref()
+        .map(|service| {
+            service
+                .list_keys()
+                .iter()
+                .filter(|key| key.has_certificate)
+                .count()
+        })
+        .unwrap_or(0);
+
+    Json(StatusResponse {
+        ok: true,
+        devices,
+        certificates: token_certificates + file_certificates,
+        token_certificates,
+        file_certificates,
+        warnings,
+    })
+}
+
+#[derive(Debug, Serialize)]
 pub struct KeysResponse {
     pub ok: bool,
     pub slot: u64,

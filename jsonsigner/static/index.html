@@ -22,6 +22,12 @@
     a { color: var(--accent); }
     ul { margin: 8px 0 0; padding-left: 20px; }
     li { margin: 4px 0; }
+    .counts { display: flex; flex-wrap: wrap; gap: 12px; }
+    .count { flex: 1 1 160px; padding: 14px; border: 1px solid var(--border); border-radius: 10px; background: rgba(127,140,170,.08); }
+    .count-value { display: block; font-size: 30px; font-weight: 650; line-height: 1.1; letter-spacing: -.02em; }
+    .count-label { display: block; margin-top: 4px; color: var(--muted); font-size: 13px; }
+    .error { color: #b42318; }
+    @media (prefers-color-scheme: dark) { .error { color: #ff8c82; } }
   </style>
 </head>
 <body>
@@ -30,9 +36,25 @@
     <p class="muted">Local PKCS#11 signing service for the Feitian ePass2003 / HYP2003 token.</p>
 
     <section class="card">
+      <h2>Detected</h2>
+      <div class="counts">
+        <div class="count">
+          <span class="count-value" id="device-count">—</span>
+          <span class="count-label">Devices</span>
+        </div>
+        <div class="count">
+          <span class="count-value" id="certificate-count">—</span>
+          <span class="count-label">Certificates</span>
+        </div>
+      </div>
+      <p class="muted" id="detected-detail" style="margin-top:12px">Detecting…</p>
+    </section>
+
+    <section class="card">
       <h2>Endpoints</h2>
       <ul>
         <li><a href="/api/health"><code>GET /api/health</code></a> — service and module status.</li>
+        <li><a href="/api/status"><code>GET /api/status</code></a> — detected device and certificate counts.</li>
         <li><a href="/api/keys"><code>GET /api/keys</code></a> — public keys/certificates visible without a PIN.</li>
         <li><code>POST /api/sign</code> — signs <code>{"payload":…,"pin":…,"key_id":…}</code>.</li>
         <li><a href="/sign"><code>GET /sign</code></a> — the signing popup opened by JSONsigntester.</li>
@@ -67,5 +89,57 @@
       </p>
     </section>
   </main>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const devices = document.getElementById("device-count");
+      const certificates = document.getElementById("certificate-count");
+      const detail = document.getElementById("detected-detail");
+
+      function setDetail(text, isError) {
+        detail.textContent = text;
+        detail.className = isError ? "error" : "muted";
+      }
+
+      async function loadStatus() {
+        try {
+          const response = await fetch("/api/status", {
+            cache: "no-store",
+            headers: { Accept: "application/json" }
+          });
+          const body = await response.json().catch(() => ({}));
+          if (!response.ok || body.ok === false) {
+            throw new Error(body.error || "HTTP " + response.status);
+          }
+
+          const deviceCount = Number(body.devices) || 0;
+          const certificateCount = Number(body.certificates) || 0;
+          const tokenCount = Number(body.token_certificates) || 0;
+          const fileCount = Number(body.file_certificates) || 0;
+
+          devices.textContent = String(deviceCount);
+          certificates.textContent = String(certificateCount);
+
+          const warnings = Array.isArray(body.warnings) ? body.warnings : [];
+          const detailParts = [
+            tokenCount + " on token",
+            fileCount + " in files"
+          ];
+          if (warnings.length > 0) {
+            detailParts.push(warnings.join("; "));
+          }
+          setDetail(detailParts.join(" · "), warnings.length > 0);
+        } catch (error) {
+          devices.textContent = "—";
+          certificates.textContent = "—";
+          setDetail("Detection failed: " + (error.message || error), true);
+        }
+      }
+
+      loadStatus();
+    })();
+  </script>
 </body>
 </html>
