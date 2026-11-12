@@ -1,4 +1,5 @@
 use serde::Serialize;
+#[cfg(target_os = "linux")]
 use std::{fs, path::Path};
 
 #[derive(Debug, Clone, Serialize)]
@@ -18,6 +19,10 @@ pub struct UsbDongle {
 
 /// Look at sysfs instead of shelling out to lsusb. This still works when the
 /// vendor PKCS#11 module says the token is unreadable.
+///
+/// The Linux sysfs walk has no Windows equivalent here, so other platforms
+/// return an empty list. The HTTP service does not use this helper.
+#[cfg(target_os = "linux")]
 pub fn scan_usb_dongles() -> Vec<UsbDongle> {
     let base = Path::new("/sys/bus/usb/devices");
     let Ok(entries) = fs::read_dir(base) else {
@@ -74,6 +79,12 @@ pub fn scan_usb_dongles() -> Vec<UsbDongle> {
     dongles
 }
 
+#[cfg(not(target_os = "linux"))]
+pub fn scan_usb_dongles() -> Vec<UsbDongle> {
+    Vec::new()
+}
+
+#[cfg(target_os = "linux")]
 fn read_attr(path: &Path, name: &str) -> Option<String> {
     fs::read_to_string(path.join(name))
         .ok()

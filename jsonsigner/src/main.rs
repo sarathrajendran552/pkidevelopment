@@ -54,6 +54,10 @@ struct Args {
     )]
     slot: u64,
 
+    /// List the PKCS#11 slots and exit.
+    #[arg(long)]
+    list_slots: bool,
+
     /// Directory containing file-based keys (.key / .crt pairs).
     #[arg(
         long,
@@ -91,13 +95,44 @@ async fn main() {
             }
         },
         None => {
-            let message = "No libcastle_v2.so.1.0.0 module was found. Use --module or set \
-                           QRSIGN_PKCS11_MODULE."
-                .to_string();
+            let expected = module_file_names().join(" or ");
+            let message = format!(
+                "No PKCS#11 module was found (expected {expected}). Use --module or set \
+                 QRSIGN_PKCS11_MODULE."
+            );
             tracing::error!("{message}");
             (None, Some(message))
         }
     };
+
+    if args.list_slots {
+        let Some(ref service) = service else {
+            let message = module_error
+                .as_deref()
+                .unwrap_or("The PKCS#11 module is not loaded.");
+            eprintln!("{message}");
+            std::process::exit(1);
+        };
+        match service.slots() {
+            Ok(slots) => match serde_json::to_string_pretty(&slots) {
+                Ok(json) => {
+                    println!("{json}");
+                    std::process::exit(0);
+                }
+                Err(error) => {
+                    eprintln!("Could not serialize the slot list: {error}");
+                    std::process::exit(1);
+                }
+            },
+            Err(error) => {
+                eprintln!("{}: {}", error.code, error.message);
+                if let Some(details) = error.details {
+                    eprintln!("{details}");
+                }
+                std::process::exit(1);
+            }
+        }
+    }
 
     let file_keys_service = args
         .keys_dir
@@ -131,6 +166,7 @@ async fn main() {
         .route("/sign", get(api::sign_page))
         .route("/api/health", get(api::health))
         .route("/api/keys", get(api::keys))
+        .route("/api/slots", get(api::slots))
         .route("/api/sign", post(api::sign))
         .route("/favicon.ico", get(favicon))
         .layer(middleware::from_fn(security_headers))
@@ -216,15 +252,70 @@ async fn shutdown_signal() {
     println!("\nStopping jsonsigner.");
 }
 
-fn discover_module() -> Option<PathBuf> {
-    let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
-    let manifest = Path::new(env!("CARGO_MANIFEST_DIR")).to_path_buf();
+/// Vendor module filenames for the current platform, in preference order.
+fn module_file_names() -> &'static [&'static str] {
+    #[cfg(windows)]
+    const NAMES: &[&str] = &["eps2003csp1164.dll", "eps2003csp11.dll"];
+    #[cfg(not(windows))]
+    const NAMES: &[&str] = &["libcastle_v2.so.1.0.0"];
+    NAMES
+}
 
-    let candidates = [
-        cwd.join("vendor/libcastle_v2.so.1.0.0"),
-        manifest.join("vendor/libcastle_v2.so.1.0.0"),
-        PathBuf::from("/usr/lib/libcastle_v2.so.1.0.0"),
-    ];
+/// Directories to search for the module and the keys directory. The executable
+/// directory comes first so a copied release bundle works regardless of the
+/// current working directory (shortcuts often change it).
+fn search_roots() -> Vec<PathBuf> {
+    let mut roots = Vec::new();
+
+    if let Some(exe_dir) = std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.parent().map(Path::to_path_buf))
+    {
+        roots.push(exe_dir);
+    }
+    if let Ok(cwd) = std::env::current_dir()
+        && !roots.contains(&cwd)
+    {
+        roots.push(cwd);
+    }
+    // Useful for `cargo run`; on an installed copy this directory usually does
+    // not exist and is simply skipped.
+    let manifest = Path::new(env!("CARGO_MANIFEST_DIR")).to_path_buf();
+    if !roots.contains(&manifest) {
+        roots.push(manifest);
+    }
+
+    roots
+}
+
+fn discover_module() -> Option<PathBuf> {
+    let names = module_file_names();
+    let mut candidates = Vec::new();
+
+    for root in search_roots() {
+        for name in names {
+            candidates.push(root.join(name));
+        }
+        for name in names {
+            candidates.push(root.join("vendor").join(platform_dir()).join(name));
+        }
+        // Legacy flat vendor layout (the Linux `.so` lives here).
+        for name in names {
+            candidates.push(root.join("vendor").join(name));
+        }
+    }
+
+    #[cfg(windows)]
+    if let Some(system_root) = std::env::var_os("SystemRoot") {
+        let system32 = PathBuf::from(system_root).join("System32");
+        for name in names {
+            candidates.push(system32.join(name));
+        }
+    }
+    #[cfg(not(windows))]
+    for name in names {
+        candidates.push(Path::new("/usr/lib").join(name));
+    }
 
     candidates
         .into_iter()
@@ -232,17 +323,18 @@ fn discover_module() -> Option<PathBuf> {
         .and_then(|candidate| candidate.canonicalize().ok())
 }
 
+fn platform_dir() -> &'static str {
+    #[cfg(windows)]
+    const DIR: &str = "windows";
+    #[cfg(not(windows))]
+    const DIR: &str = "linux";
+    DIR
+}
+
 fn discover_keys_dir() -> Option<PathBuf> {
-    let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
-    let manifest = Path::new(env!("CARGO_MANIFEST_DIR")).to_path_buf();
-
-    let candidates = [
-        cwd.join("keys"),
-        manifest.join("keys"),
-    ];
-
-    candidates
+    search_roots()
         .into_iter()
+        .map(|root| root.join("keys"))
         .find(|candidate| candidate.is_dir())
         .and_then(|candidate| candidate.canonicalize().ok())
 }

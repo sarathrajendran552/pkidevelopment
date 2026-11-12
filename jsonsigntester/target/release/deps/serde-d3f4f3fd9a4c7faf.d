@@ -1,0 +1,14 @@
+/home/sierra/playground/pkidevelopment/jsonsigntester/target/release/deps/serde-d3f4f3fd9a4c7faf.d: /home/sierra/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/lib.rs /home/sierra/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/integer128.rs /home/sierra/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/private/mod.rs /home/sierra/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/private/de.rs /home/sierra/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/private/ser.rs /home/sierra/playground/pkidevelopment/jsonsigntester/target/release/build/serde-fb811f44da2e6fa8/out/private.rs
+
+/home/sierra/playground/pkidevelopment/jsonsigntester/target/release/deps/libserde-d3f4f3fd9a4c7faf.rlib: /home/sierra/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/lib.rs /home/sierra/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/integer128.rs /home/sierra/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/private/mod.rs /home/sierra/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/private/de.rs /home/sierra/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/private/ser.rs /home/sierra/playground/pkidevelopment/jsonsigntester/target/release/build/serde-fb811f44da2e6fa8/out/private.rs
+
+/home/sierra/playground/pkidevelopment/jsonsigntester/target/release/deps/libserde-d3f4f3fd9a4c7faf.rmeta: /home/sierra/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/lib.rs /home/sierra/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/integer128.rs /home/sierra/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/private/mod.rs /home/sierra/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/private/de.rs /home/sierra/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/private/ser.rs /home/sierra/playground/pkidevelopment/jsonsigntester/target/release/build/serde-fb811f44da2e6fa8/out/private.rs
+
+/home/sierra/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/lib.rs:
+/home/sierra/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/integer128.rs:
+/home/sierra/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/private/mod.rs:
+/home/sierra/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/private/de.rs:
+/home/sierra/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/private/ser.rs:
+/home/sierra/playground/pkidevelopment/jsonsigntester/target/release/build/serde-fb811f44da2e6fa8/out/private.rs:
+
+# env-dep:OUT_DIR=/home/sierra/playground/pkidevelopment/jsonsigntester/target/release/build/serde-fb811f44da2e6fa8/out

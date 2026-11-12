@@ -1,0 +1,1 @@
+/home/sierra/playground/pkidevelopment/jsonsigntester/target/release/jsonsigntester: /home/sierra/playground/pkidevelopment/jsonsigntester/src/main.rs /home/sierra/playground/pkidevelopment/jsonsigntester/static/index.html

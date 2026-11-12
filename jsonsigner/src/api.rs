@@ -78,8 +78,8 @@ fn module_unavailable(state: &AppState) -> ApiError {
             "The vendor PKCS#11 module is not loaded.",
         )
         .with_hint(
-            "Start jsonsigner with --module /path/to/libcastle_v2.so.1.0.0, or place the \
-             library in jsonsigner/vendor/.",
+            "Start jsonsigner with --module <path to the PKCS#11 module>, or place the \
+             module next to the executable or in jsonsigner/vendor/.",
         )
         .with_details(
             state
@@ -157,6 +157,19 @@ pub async fn health(State(state): State<Arc<AppState>>) -> Json<HealthResponse> 
 }
 
 #[derive(Debug, Serialize)]
+pub struct SlotsResponse {
+    pub ok: bool,
+    pub slots: Vec<crate::pki::token::SlotSummary>,
+}
+
+/// Enumerate PKCS#11 slots and token presence. Useful when the configured
+/// slot number does not match the platform module.
+pub async fn slots(State(state): State<Arc<AppState>>) -> Result<Json<SlotsResponse>, ApiError> {
+    let slots = run_blocking(&state, |service| service.slots()).await?;
+    Ok(Json(SlotsResponse { ok: true, slots }))
+}
+
+#[derive(Debug, Serialize)]
 pub struct KeysResponse {
     pub ok: bool,
     pub slot: u64,
@@ -204,46 +217,53 @@ pub async fn keys(State(state): State<Arc<AppState>>) -> Result<Json<KeysRespons
     let mut entries: BTreeMap<String, KeyEntry> = BTreeMap::new();
     let mut warnings: Vec<String> = Vec::new();
 
-    // Collect token keys (PKCS#11).
+    // Collect token keys (PKCS#11). A missing token must not hide file-based
+    // keys, so token errors become warnings instead of failing the request.
     if let Some(ref _service) = state.service {
         let slot = state.slot;
-        let objects = run_blocking(&state, move |service| service.list_objects(slot, None)).await?;
+        match run_blocking(&state, move |service| service.list_objects(slot, None)).await {
+            Ok(objects) => {
+                for key in objects.public_keys {
+                    let Some(id) = key.id_hex else {
+                        continue;
+                    };
+                    let entry = entries
+                        .entry(id.clone())
+                        .or_insert_with(|| KeyEntry::new(id, "token".to_string()));
+                    if key.label.is_some() {
+                        entry.label = key.label;
+                    }
+                    entry.key_type = key
+                        .key_type
+                        .map(|value| value.trim_start_matches("CKK_").to_string());
+                    entry.bits = key.key_bits;
+                }
 
-        for key in objects.public_keys {
-            let Some(id) = key.id_hex else {
-                continue;
-            };
-            let entry = entries
-                .entry(id.clone())
-                .or_insert_with(|| KeyEntry::new(id, "token".to_string()));
-            if key.label.is_some() {
-                entry.label = key.label;
+                for certificate in objects.certificates {
+                    let Some(id) = certificate.id_hex else {
+                        continue;
+                    };
+                    let entry = entries
+                        .entry(id.clone())
+                        .or_insert_with(|| KeyEntry::new(id, "token".to_string()));
+                    if entry.label.is_none() {
+                        entry.label = certificate.label;
+                    }
+                    if let Some(parsed) = certificate.certificate {
+                        entry.subject = Some(parsed.subject);
+                        entry.issuer = Some(parsed.issuer);
+                        entry.not_after = Some(parsed.not_after);
+                        entry.has_certificate = true;
+                    }
+                }
+
+                warnings.extend(objects.warnings);
             }
-            entry.key_type = key
-                .key_type
-                .map(|value| value.trim_start_matches("CKK_").to_string());
-            entry.bits = key.key_bits;
+            Err(error) => {
+                let detail = &error.0;
+                warnings.push(format!("{}: {}", detail.code, detail.message));
+            }
         }
-
-        for certificate in objects.certificates {
-            let Some(id) = certificate.id_hex else {
-                continue;
-            };
-            let entry = entries
-                .entry(id.clone())
-                .or_insert_with(|| KeyEntry::new(id, "token".to_string()));
-            if entry.label.is_none() {
-                entry.label = certificate.label;
-            }
-            if let Some(parsed) = certificate.certificate {
-                entry.subject = Some(parsed.subject);
-                entry.issuer = Some(parsed.issuer);
-                entry.not_after = Some(parsed.not_after);
-                entry.has_certificate = true;
-            }
-        }
-
-        warnings.extend(objects.warnings);
     }
 
     // Collect file-based keys.

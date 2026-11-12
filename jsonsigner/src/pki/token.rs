@@ -1557,6 +1557,9 @@ fn key_summary(
     handle: cryptoki::object::ObjectHandle,
     class: &str,
 ) -> Result<KeySummary, AppError> {
+    // Read every attribute in one call. Some modules have a high per-call
+    // latency, and cryptoki already omits attributes the token does not
+    // support, so splitting this up would only make listing slower.
     let attributes = session
         .get_attributes(
             handle,
