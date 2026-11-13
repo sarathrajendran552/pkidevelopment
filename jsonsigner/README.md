@@ -337,6 +337,31 @@ curl -s http://127.0.0.1:5050/api/health | python3 -m json.tool
 The server starts even when the module or token is unavailable, so the popup
 can show a useful error. Signing endpoints then return `503`.
 
+### `GET /api/status`
+
+Summarizes what the service can currently see. `devices` counts PKCS#11 slots
+that report a token. `certificates` counts X.509 certificates on the configured
+token slot plus `.crt` certificates in the file-based keys directory. Token
+failures are reported in `warnings` but do not fail the request.
+
+```bash
+curl -s http://127.0.0.1:5050/api/status | python3 -m json.tool
+```
+
+```json
+{
+  "ok": true,
+  "devices": 1,
+  "certificates": 2,
+  "token_certificates": 1,
+  "file_certificates": 1,
+  "warnings": []
+}
+```
+
+The landing page at `/` uses this endpoint to show the device and certificate
+counts.
+
 ### `GET /api/slots`
 
 Enumerates PKCS#11 slots and token presence, including token flags and
@@ -722,6 +747,8 @@ file-key scanner/decryption helpers.
 The service was exercised against the Linux test token:
 
 - module discovery and `GET /api/health`;
+- `GET /api/status` reported one device and one token certificate, and `/`
+  displayed those counts;
 - `GET /api/keys` without a PIN;
 - the full popup flow: tester page → popup → key selection → PIN → signed
   envelope returned to the tester;

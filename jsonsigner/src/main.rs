@@ -165,6 +165,7 @@ async fn main() {
         .route("/", get(api::index))
         .route("/sign", get(api::sign_page))
         .route("/api/health", get(api::health))
+        .route("/api/status", get(api::status))
         .route("/api/keys", get(api::keys))
         .route("/api/slots", get(api::slots))
         .route("/api/sign", post(api::sign))
