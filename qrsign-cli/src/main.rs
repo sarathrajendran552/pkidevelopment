@@ -53,6 +53,8 @@ Examples:
   qrsign-cli keygen rsa --label \"Demo key\" --bits 2048
   qrsign-cli sign --key-id 01 --message \"hello\"
   qrsign-cli sign --key-id 01 --message-file message.txt --signature-out message.sig
+  qrsign-cli encrypt --key-id 01 --message \"secret\"
+  qrsign-cli decrypt --key-id 01 --ciphertext-file secret.enc --out secret.bin
   qrsign-cli pin info
   qrsign-cli token label \"My Token\" --role so
 
@@ -66,9 +68,10 @@ Use --help on any subcommand for its specific arguments.";
     long_about = "A CLI equivalent of the qrsign web application. It drives the vendor \
                   PKCS#11 module directly, lists token objects, generates RSA keys, attempts \
                   EC generation, imports certificates, exports public keys, creates PKCS#10 \
-                  requests and self-signed certificates, signs messages, changes PINs, reads \
-                  vendor PIN retry counters, renames the token without erasing objects, and \
-                  can initialize the token with an explicit destructive-operation guard.",
+                  requests and self-signed certificates, signs messages, encrypts and decrypts \
+                  small RSA payloads, changes PINs, reads vendor PIN retry counters, renames the \
+                  token without erasing objects, and can initialize the token with an explicit \
+                  destructive-operation guard.",
     after_help = AFTER_HELP
 )]
 struct Cli {
@@ -115,6 +118,12 @@ enum Command {
 
     /// Sign a text message with a token private key
     Sign(SignArgs),
+
+    /// Encrypt a small payload with a token RSA public key (CKM_RSA_PKCS)
+    Encrypt(EncryptArgs),
+
+    /// Decrypt a small payload with a token RSA private key (CKM_RSA_PKCS)
+    Decrypt(DecryptArgs),
 
     /// PIN management
     #[command(subcommand)]
@@ -472,6 +481,88 @@ impl SignMechanism {
     }
 }
 
+#[derive(Args, Debug)]
+struct EncryptArgs {
+    /// PKCS#11 slot ID
+    #[arg(short, long, default_value_t = 1, value_name = "SLOT")]
+    slot: u64,
+
+    /// CKA_ID of the RSA public key
+    #[arg(long, value_name = "HEX")]
+    key_id: String,
+
+    /// Encryption mechanism
+    #[arg(
+        long,
+        value_enum,
+        default_value = "rsa-pkcs",
+        ignore_case = true,
+        value_name = "MECHANISM"
+    )]
+    mechanism: CryptMechanism,
+
+    /// Plaintext to encrypt (raw UTF-8 bytes)
+    #[arg(long, value_name = "TEXT", conflicts_with = "message_file")]
+    message: Option<String>,
+
+    /// Read the plaintext from a file. Use - for stdin. Raw binary is allowed.
+    #[arg(long, value_name = "FILE", conflicts_with = "message")]
+    message_file: Option<PathBuf>,
+
+    /// Write the raw ciphertext bytes to a file instead of writing base64 to stdout
+    #[arg(long, value_name = "FILE")]
+    out: Option<PathBuf>,
+}
+
+#[derive(Args, Debug)]
+struct DecryptArgs {
+    /// PKCS#11 slot ID
+    #[arg(short, long, default_value_t = 1, value_name = "SLOT")]
+    slot: u64,
+
+    #[command(flatten)]
+    pin: PinOption,
+
+    /// CKA_ID of the RSA private key
+    #[arg(long, value_name = "HEX")]
+    key_id: String,
+
+    /// Encryption mechanism
+    #[arg(
+        long,
+        value_enum,
+        default_value = "rsa-pkcs",
+        ignore_case = true,
+        value_name = "MECHANISM"
+    )]
+    mechanism: CryptMechanism,
+
+    /// Base64 ciphertext to decrypt
+    #[arg(long, value_name = "BASE64", conflicts_with = "ciphertext_file")]
+    ciphertext: Option<String>,
+
+    /// Read the raw ciphertext from a file. Use - for stdin.
+    #[arg(long, value_name = "FILE", conflicts_with = "ciphertext")]
+    ciphertext_file: Option<PathBuf>,
+
+    /// Write the raw plaintext bytes to a file instead of writing base64 to stdout
+    #[arg(long, value_name = "FILE")]
+    out: Option<PathBuf>,
+}
+
+#[derive(ValueEnum, Debug, Clone, Copy, PartialEq, Eq)]
+enum CryptMechanism {
+    RsaPkcs,
+}
+
+impl CryptMechanism {
+    fn token_name(self) -> &'static str {
+        match self {
+            Self::RsaPkcs => "RSA-PKCS",
+        }
+    }
+}
+
 #[derive(Subcommand, Debug)]
 enum PinCommand {
     /// Change the user or SO PIN
@@ -681,6 +772,8 @@ fn run(cli: Cli) -> Result<(), AppError> {
         Command::Keygen(command) => cmd_keygen(module_path.as_deref(), command, json),
         Command::Key(command) => cmd_key(module_path.as_deref(), command, json),
         Command::Sign(args) => cmd_sign(module_path.as_deref(), args, json),
+        Command::Encrypt(args) => cmd_encrypt(module_path.as_deref(), args, json),
+        Command::Decrypt(args) => cmd_decrypt(module_path.as_deref(), args, json),
         Command::Pin(command) => cmd_pin(module_path.as_deref(), command, json),
         Command::Token(command) => cmd_token(module_path.as_deref(), command, json),
         Command::Init(args) => cmd_init(module_path.as_deref(), args, json),
@@ -1205,6 +1298,100 @@ fn cmd_sign(module: Option<&Path>, args: SignArgs, json: bool) -> Result<(), App
     }
 }
 
+fn cmd_encrypt(module: Option<&Path>, args: EncryptArgs, json: bool) -> Result<(), AppError> {
+    let plaintext = read_binary_message(args.message, args.message_file.as_deref())?;
+    let service = open_service(module)?;
+    let result = service.encrypt(
+        args.slot,
+        &args.key_id,
+        &plaintext,
+        args.mechanism.token_name(),
+    )?;
+
+    if let Some(path) = args.out.as_deref() {
+        let ciphertext = STANDARD
+            .decode(result.ciphertext_base64.as_bytes())
+            .map_err(|error| {
+                AppError::internal(format!(
+                    "Could not decode the generated ciphertext: {error}"
+                ))
+            })?;
+        fs::write(path, ciphertext).map_err(|error| {
+            AppError::new(
+                "file_write_error",
+                format!("Could not write {}: {error}", path.display()),
+            )
+        })?;
+    }
+
+    if json {
+        print_json(&result)
+    } else if args.out.is_some() {
+        eprintln!(
+            "Encrypted {} bytes with CKA_ID {} using {} and wrote the raw ciphertext.",
+            result.plaintext_bytes, result.key_id_hex, result.mechanism
+        );
+        eprintln!("Ciphertext size: {} bytes", result.ciphertext_bytes);
+        Ok(())
+    } else {
+        reset_sigpipe();
+        println!("{}", result.ciphertext_base64);
+        eprintln!(
+            "Encrypted {} bytes with CKA_ID {} using {}.",
+            result.plaintext_bytes, result.key_id_hex, result.mechanism
+        );
+        eprintln!("Ciphertext size: {} bytes", result.ciphertext_bytes);
+        Ok(())
+    }
+}
+
+fn cmd_decrypt(module: Option<&Path>, args: DecryptArgs, json: bool) -> Result<(), AppError> {
+    let ciphertext = read_ciphertext(args.ciphertext, args.ciphertext_file.as_deref())?;
+    let service = open_service(module)?;
+    let pin = resolve_pin(args.pin.pin, &["QRSIGN_PIN"], "Token user PIN", "--pin")?;
+    let result = service.decrypt(
+        args.slot,
+        &pin,
+        &args.key_id,
+        &ciphertext,
+        args.mechanism.token_name(),
+    )?;
+
+    if let Some(path) = args.out.as_deref() {
+        let plaintext = STANDARD
+            .decode(result.plaintext_base64.as_bytes())
+            .map_err(|error| {
+                AppError::internal(format!("Could not decode the decrypted plaintext: {error}"))
+            })?;
+        fs::write(path, plaintext).map_err(|error| {
+            AppError::new(
+                "file_write_error",
+                format!("Could not write {}: {error}", path.display()),
+            )
+        })?;
+    }
+
+    if json {
+        print_json(&result)
+    } else if args.out.is_some() {
+        eprintln!(
+            "Decrypted {} bytes with CKA_ID {} using {} and wrote the raw plaintext.",
+            result.ciphertext_bytes, result.key_id_hex, result.mechanism
+        );
+        eprintln!("Plaintext size: {} bytes", result.plaintext_bytes);
+        Ok(())
+    } else {
+        reset_sigpipe();
+        println!("{}", result.plaintext_base64);
+        eprintln!(
+            "Decrypted {} bytes with CKA_ID {} using {}.",
+            result.ciphertext_bytes, result.key_id_hex, result.mechanism
+        );
+        eprintln!("Plaintext size: {} bytes", result.plaintext_bytes);
+        Ok(())
+    }
+}
+
 fn cmd_pin(module: Option<&Path>, command: PinCommand, json: bool) -> Result<(), AppError> {
     match command {
         PinCommand::Change(args) => {
@@ -1436,6 +1623,41 @@ fn read_message(message: Option<String>, file: Option<&Path>) -> Result<String, 
         )
         .with_hint("This CLI signs text messages. Use the web application or a PKCS#11 tool for arbitrary binary input.")
     })
+}
+
+fn read_binary_message(message: Option<String>, file: Option<&Path>) -> Result<Vec<u8>, AppError> {
+    if let Some(message) = message {
+        return Ok(message.into_bytes());
+    }
+    match file {
+        Some(path) => read_input_bytes(path, "plaintext"),
+        None => read_stdin_bytes("plaintext"),
+    }
+}
+
+fn read_ciphertext(ciphertext: Option<String>, file: Option<&Path>) -> Result<Vec<u8>, AppError> {
+    if let Some(text) = ciphertext {
+        let trimmed = text.trim();
+        if trimmed.is_empty() {
+            return Err(AppError::bad_request(
+                "invalid_ciphertext",
+                "The base64 ciphertext is empty.",
+            ));
+        }
+        return STANDARD.decode(trimmed).map_err(|error| {
+            AppError::bad_request(
+                "invalid_ciphertext",
+                format!("The ciphertext is not valid base64: {error}"),
+            )
+            .with_hint(
+                "Pass base64 with --ciphertext, or raw ciphertext bytes with --ciphertext-file.",
+            )
+        });
+    }
+    match file {
+        Some(path) => read_input_bytes(path, "ciphertext"),
+        None => read_stdin_bytes("ciphertext"),
+    }
 }
 
 fn read_certificate_source(

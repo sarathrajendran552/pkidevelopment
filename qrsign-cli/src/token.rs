@@ -13,7 +13,7 @@ use cryptoki::{
     context::{CInitializeArgs, CInitializeFlags, Pkcs11},
     error::{Error as CryptokiError, RvError},
     mechanism::{Mechanism, MechanismType},
-    object::{Attribute, AttributeType, CertificateType, KeyType, ObjectClass},
+    object::{Attribute, AttributeType, CertificateType, KeyType, ObjectClass, ObjectHandle},
     session::{Session, SessionState, UserType},
     slot::{Slot, TokenInfo},
     types::{AuthPin, Ulong},
@@ -154,6 +154,26 @@ pub struct SignResult {
     pub message_sha256: String,
     pub signature_base64: String,
     pub signature_bytes: usize,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct EncryptResult {
+    pub slot_id: u64,
+    pub key_id_hex: String,
+    pub mechanism: String,
+    pub plaintext_bytes: usize,
+    pub ciphertext_base64: String,
+    pub ciphertext_bytes: usize,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct DecryptResult {
+    pub slot_id: u64,
+    pub key_id_hex: String,
+    pub mechanism: String,
+    pub ciphertext_bytes: usize,
+    pub plaintext_base64: String,
+    pub plaintext_bytes: usize,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -1242,6 +1262,162 @@ impl TokenService {
         )
     }
 
+    /// Encrypt a small payload with the token RSA public key using `CKM_RSA_PKCS`.
+    ///
+    /// No login is required because only the public key object is used. The
+    /// PKCS#1 v1.5 padding limits the plaintext to `key_bytes - 11` bytes.
+    pub fn encrypt(
+        &self,
+        slot_id: u64,
+        key_id: &str,
+        plaintext: &[u8],
+        mechanism_name: &str,
+    ) -> Result<EncryptResult, AppError> {
+        if plaintext.is_empty() {
+            return Err(AppError::bad_request(
+                "empty_plaintext",
+                "There is no data to encrypt.",
+            ));
+        }
+        let id = parse_hex_id(key_id)?;
+        let mechanism = parse_rsa_crypt_mechanism(mechanism_name)?;
+        let _guard = self.lock();
+        let slot = self.slot(slot_id)?;
+        let id_for_result = format_hex_id(&id);
+
+        self.with_session(
+            slot,
+            false,
+            None,
+            "Encrypting with the token public key",
+            |session| {
+                let handles = session
+                    .find_objects(&[
+                        Attribute::Class(ObjectClass::PUBLIC_KEY),
+                        Attribute::Id(id.clone()),
+                    ])
+                    .map_err(|error| AppError::from_cryptoki(error, "Finding the public key"))?;
+                let key = handles.first().copied().ok_or_else(|| {
+                    AppError::not_found(
+                        "public_key_not_found",
+                        "No public key with that CKA_ID exists on the token.",
+                    )
+                    .with_hint("Run `qrsign-cli objects` to list public keys and their CKA_IDs.")
+                })?;
+
+                if let Some(bits) = rsa_modulus_bits(session, key) {
+                    let maximum = max_pkcs1_plaintext_len(bits);
+                    if plaintext.len() > maximum {
+                        return Err(AppError::bad_request(
+                            "payload_too_large",
+                            format!(
+                                "The payload is {} bytes, but a {bits}-bit RSA key can encrypt at \
+                                 most {maximum} bytes with PKCS#1 v1.5.",
+                                plaintext.len()
+                            ),
+                        )
+                        .with_hint(
+                            "RSA encryption is for small secrets, not files. Encrypt a symmetric \
+                             key or a short secret instead.",
+                        ));
+                    }
+                }
+
+                let ciphertext = session
+                    .encrypt(&mechanism, key, plaintext)
+                    .map_err(|error| AppError::from_cryptoki(error, "Encrypting the payload"))?;
+
+                Ok(EncryptResult {
+                    slot_id,
+                    key_id_hex: id_for_result.clone(),
+                    mechanism: mechanism_name.to_ascii_uppercase(),
+                    plaintext_bytes: plaintext.len(),
+                    ciphertext_base64: STANDARD.encode(&ciphertext),
+                    ciphertext_bytes: ciphertext.len(),
+                })
+            },
+        )
+    }
+
+    /// Decrypt ciphertext with the token RSA private key using `CKM_RSA_PKCS`.
+    ///
+    /// This needs the user PIN because the private key is a protected object.
+    pub fn decrypt(
+        &self,
+        slot_id: u64,
+        pin: &str,
+        key_id: &str,
+        ciphertext: &[u8],
+        mechanism_name: &str,
+    ) -> Result<DecryptResult, AppError> {
+        validate_login_pin(pin)?;
+        if ciphertext.is_empty() {
+            return Err(AppError::bad_request(
+                "empty_ciphertext",
+                "There is no ciphertext to decrypt.",
+            ));
+        }
+        let id = parse_hex_id(key_id)?;
+        let mechanism = parse_rsa_crypt_mechanism(mechanism_name)?;
+        let _guard = self.lock();
+        let slot = self.slot(slot_id)?;
+        let id_for_result = format_hex_id(&id);
+
+        self.with_session(
+            slot,
+            false,
+            Some(pin),
+            "Decrypting with the token private key",
+            |session| {
+                let handles = session
+                    .find_objects(&[
+                        Attribute::Class(ObjectClass::PRIVATE_KEY),
+                        Attribute::Id(id.clone()),
+                    ])
+                    .map_err(|error| AppError::from_cryptoki(error, "Finding the private key"))?;
+                let key = handles.first().copied().ok_or_else(|| {
+                    AppError::not_found(
+                        "key_not_found",
+                        "No private key with that CKA_ID exists on the token.",
+                    )
+                })?;
+
+                if let Some(bits) =
+                    rsa_modulus_bits(session, key).or_else(|| public_key_modulus_bits(session, &id))
+                {
+                    let expected = rsa_key_bytes(bits);
+                    if expected > 0 && ciphertext.len() != expected {
+                        return Err(AppError::bad_request(
+                            "invalid_ciphertext_length",
+                            format!(
+                                "The ciphertext is {} bytes, but a {bits}-bit RSA key expects \
+                                 exactly {expected} bytes.",
+                                ciphertext.len()
+                            ),
+                        )
+                        .with_hint(
+                            "Pass the raw ciphertext produced by the matching public key, or its \
+                             base64 form with --ciphertext.",
+                        ));
+                    }
+                }
+
+                let plaintext = session
+                    .decrypt(&mechanism, key, ciphertext)
+                    .map_err(|error| AppError::from_cryptoki(error, "Decrypting the ciphertext"))?;
+
+                Ok(DecryptResult {
+                    slot_id,
+                    key_id_hex: id_for_result.clone(),
+                    mechanism: mechanism_name.to_ascii_uppercase(),
+                    ciphertext_bytes: ciphertext.len(),
+                    plaintext_base64: STANDARD.encode(&plaintext),
+                    plaintext_bytes: plaintext.len(),
+                })
+            },
+        )
+    }
+
     /// Read an RSA public key by CKA_ID or label without touching private material.
     pub fn read_rsa_public_key(
         &self,
@@ -1900,6 +2076,56 @@ fn significant_bits(bytes: &[u8]) -> usize {
     }
 }
 
+/// Size of an RSA modulus in bytes for a key of `bits` bits.
+fn rsa_key_bytes(bits: usize) -> usize {
+    bits.div_ceil(8)
+}
+
+/// Largest plaintext accepted by PKCS#1 v1.5 encryption for a `bits`-bit RSA key.
+fn max_pkcs1_plaintext_len(bits: usize) -> usize {
+    rsa_key_bytes(bits).saturating_sub(11)
+}
+
+/// Read `CKA_MODULUS_BITS` from a key object, returning `None` when the
+/// attribute is not exposed (private keys normally hide it).
+fn rsa_modulus_bits(session: &Session, handle: ObjectHandle) -> Option<usize> {
+    let attributes = session
+        .get_attributes(handle, &[AttributeType::ModulusBits])
+        .ok()?;
+    attributes
+        .into_iter()
+        .find_map(|attribute| match attribute {
+            Attribute::ModulusBits(bits) => Some(*bits as usize),
+            _ => None,
+        })
+}
+
+/// Read the RSA modulus size from the public key with the given CKA_ID.
+fn public_key_modulus_bits(session: &Session, id: &[u8]) -> Option<usize> {
+    let handles = session
+        .find_objects(&[
+            Attribute::Class(ObjectClass::PUBLIC_KEY),
+            Attribute::Id(id.to_vec()),
+        ])
+        .ok()?;
+    let handle = handles.first().copied()?;
+    rsa_modulus_bits(session, handle)
+}
+
+/// Map a CLI mechanism name to the PKCS#11 mechanism used for encryption.
+fn parse_rsa_crypt_mechanism(name: &str) -> Result<Mechanism<'_>, AppError> {
+    match name.to_ascii_uppercase().replace('_', "-").as_str() {
+        "RSA-PKCS" | "RSA-PKCS1" | "RSA-PKCS-V1.5" => Ok(Mechanism::RsaPkcs),
+        other => Err(AppError::bad_request(
+            "invalid_mechanism",
+            format!("Unsupported encryption mechanism {other:?}."),
+        )
+        .with_hint(
+            "This token exposes CKM_RSA_PKCS (PKCS#1 v1.5) only for `encrypt` and `decrypt`.",
+        )),
+    }
+}
+
 pub fn parse_hex_id(value: &str) -> Result<Vec<u8>, AppError> {
     let cleaned = value
         .trim()
@@ -2019,4 +2245,35 @@ fn clean_token_string(value: &str) -> String {
     value
         .trim_matches(|character: char| character == '\0' || character.is_whitespace())
         .to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rsa_key_size_is_rounded_up_to_bytes() {
+        assert_eq!(rsa_key_bytes(1024), 128);
+        assert_eq!(rsa_key_bytes(2048), 256);
+        assert_eq!(rsa_key_bytes(2049), 257);
+    }
+
+    #[test]
+    fn pkcs1_plaintext_limit_reserves_eleven_bytes() {
+        assert_eq!(max_pkcs1_plaintext_len(1024), 117);
+        assert_eq!(max_pkcs1_plaintext_len(2048), 245);
+    }
+
+    #[test]
+    fn crypt_mechanism_accepts_rsa_pkcs_aliases() {
+        assert!(parse_rsa_crypt_mechanism("rsa-pkcs").is_ok());
+        assert!(parse_rsa_crypt_mechanism("RSA_PKCS").is_ok());
+        assert!(parse_rsa_crypt_mechanism("rsa-pkcs1").is_ok());
+    }
+
+    #[test]
+    fn crypt_mechanism_rejects_unknown_names() {
+        let error = parse_rsa_crypt_mechanism("rsa-oaep").unwrap_err();
+        assert_eq!(error.code, "invalid_mechanism");
+    }
 }

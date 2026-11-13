@@ -27,6 +27,8 @@ project, its browser UI, and its Python demo remain unchanged.
 - Attempt EC keypair generation and report the vendor limitation clearly.
 - Explain why private-key import is not supported by this token.
 - Sign text with a token private key using PKCS#1 v1.5 mechanisms.
+- Encrypt small payloads with a token RSA public key and decrypt them with the
+  matching token private key, using `CKM_RSA_PKCS` (PKCS#1 v1.5).
 - Change the user or SO PIN.
 - Read vendor PIN retry counters and raw PIN flags with `EP_GetPinInfo`.
 - Change the token label with `EP_SetTokenLabel` without reinitializing the
@@ -41,7 +43,7 @@ The CLI reuses the token and certificate logic from the web app:
 
 | File | Origin / CLI adaptation |
 | --- | --- |
-| `src/token.rs` | Copied from `../qrsign/src/token.rs`. PKCS#11 operations are shared. HTTP status codes were replaced with CLI error constructors and hints were reworded for CLI flags. The CLI-specific additions are the vendor auxiliary calls `EP_SetTokenLabel` and `EP_GetPinInfo`. |
+| `src/token.rs` | Copied from `../qrsign/src/token.rs`. PKCS#11 operations are shared. HTTP status codes were replaced with CLI error constructors and hints were reworded for CLI flags. The CLI-specific additions are the vendor auxiliary calls `EP_SetTokenLabel` and `EP_GetPinInfo`, plus RSA `CKM_RSA_PKCS` encrypt/decrypt helpers. |
 | `src/cert.rs` | Copied from the web app. X.509 parsing, PEM, base64, and DER helpers. |
 | `src/usb.rs` | Copied from the web app. Linux sysfs detection for the Feitian dongle. |
 | `src/error.rs` | CLI-specific rewrite. Same descriptive error codes, hints, and PKCS#11 mapping, but no axum/HTTP dependency. |
@@ -126,6 +128,13 @@ QRSIGN_PIN='<TOKEN_USER_PIN>' ./target/release/qrsign-cli objects
 # Sign a text message. The default output is base64 on stdout.
 ./target/release/qrsign-cli sign --key-id 01 --message "hello"
 
+# Encrypt a small secret with the token public key. No login is required.
+# The default output is base64 on stdout.
+./target/release/qrsign-cli encrypt --key-id 01 --message "secret"
+
+# Decrypt it with the token private key. This prompts for the user PIN.
+./target/release/qrsign-cli decrypt --key-id 01 --ciphertext "<BASE64>"
+
 # Read vendor PIN retry counters. This is read-only and needs no PIN.
 ./target/release/qrsign-cli pin info
 
@@ -186,6 +195,8 @@ Commands:
   keygen   Key operations: rsa, ec, import-private
   key      Public-key operations: export
   sign     Sign a text message with a token private key
+  encrypt  Encrypt a small payload with a token RSA public key
+  decrypt  Decrypt a small payload with a token RSA private key
   pin      PIN management: change, info
   token    Token metadata operations: label
   init     Destructively initialize the token
@@ -531,6 +542,121 @@ openssl dgst -sha256 -verify pub.pem -signature signature.sig message.txt
 
 The CLI signs UTF-8 text. It is not a binary-signing tool.
 
+### `encrypt`
+
+```bash
+qrsign-cli encrypt --key-id 01 --message "secret"
+qrsign-cli encrypt --key-id 01 --message-file secret.bin
+printf 'secret' | qrsign-cli encrypt --key-id 01
+qrsign-cli encrypt --key-id 01 --message-file secret.bin --out secret.enc
+qrsign-cli encrypt --key-id 01 --message "secret" --json
+```
+
+Encrypts a small payload with the token RSA public key using `CKM_RSA_PKCS`
+(PKCS#1 v1.5). Only the public key object is used, so **no login or PIN is
+required**. The public key is selected by `--key-id`, the same CKA_ID that
+`key export` and `objects` display.
+
+Options:
+
+- `--key-id <HEX>`: required CKA_ID of the RSA public key;
+- `--mechanism`: `rsa-pkcs` (default). This is the only mechanism the CLI
+  exposes for `encrypt`/`decrypt` on this token;
+- `--message <TEXT>` or `--message-file <FILE>`; use `-` for stdin; if neither
+  is given, read stdin. `--message` is treated as UTF-8 bytes; `--message-file`
+  and stdin are read as raw bytes;
+- `--out <FILE>`: write the raw ciphertext bytes instead of base64 on stdout;
+- `--slot`, `--json`.
+
+By default the ciphertext is emitted as base64 on stdout and diagnostic
+metadata is written to stderr:
+
+```bash
+qrsign-cli encrypt --key-id 01 --message-file secret.bin > secret.b64
+base64 -d secret.b64 > secret.enc
+```
+
+### `decrypt`
+
+```bash
+qrsign-cli decrypt --key-id 01 --ciphertext "<BASE64>"
+qrsign-cli decrypt --key-id 01 --ciphertext-file secret.enc
+cat secret.enc | qrsign-cli decrypt --key-id 01
+qrsign-cli decrypt --key-id 01 --ciphertext-file secret.enc --out secret.bin
+QRSIGN_PIN='<TOKEN_USER_PIN>' qrsign-cli decrypt --key-id 01 --ciphertext-file secret.enc
+```
+
+Decrypts a payload with the token RSA private key using `CKM_RSA_PKCS`
+(PKCS#1 v1.5). This is a private-key operation, so it needs the user PIN like
+`sign`. The private key is selected by `--key-id`.
+
+Options:
+
+- `--key-id <HEX>`: required CKA_ID of the RSA private key;
+- `--mechanism`: `rsa-pkcs` (default);
+- `--ciphertext <BASE64>`: base64 ciphertext;
+- `--ciphertext-file <FILE>`: raw ciphertext file; use `-` for stdin; if neither
+  is given, read stdin as raw bytes;
+- `--out <FILE>`: write the raw plaintext bytes instead of base64 on stdout;
+- `--pin`, `--slot`, `--json`.
+
+By default the plaintext is emitted as base64 on stdout and diagnostic metadata
+is written to stderr. This avoids dumping binary plaintext to a terminal:
+
+```bash
+qrsign-cli decrypt --key-id 01 --ciphertext-file secret.enc > secret.b64
+base64 -d secret.b64 > secret.out
+```
+
+### RSA encryption limits and interoperability
+
+`encrypt` and `decrypt` are deliberately **small-payload** operations, not a
+file-encryption tool. The token advertises `CKM_RSA_PKCS` and `CKM_RSA_X_509`,
+but the CLI exposes only `CKM_RSA_PKCS`, which uses PKCS#1 v1.5 padding. That
+padding costs 11 bytes, so the maximum plaintext is:
+
+| Key size | Ciphertext size | Maximum plaintext |
+| --- | --- | --- |
+| RSA-1024 | 128 bytes | 117 bytes |
+| RSA-2048 | 256 bytes | 245 bytes |
+
+Larger payloads fail with `payload_too_large`. Ciphertext of the wrong length
+fails with `invalid_ciphertext_length`, and malformed ciphertext fails with
+`invalid_ciphertext`.
+
+Encrypting a symmetric key and using that key for bulk data is the normal way to
+combine RSA with large files. The CLI does not implement that hybrid scheme; it
+encrypts the small payload you give it.
+
+Interoperability with OpenSSL:
+
+```bash
+# 1. Export the token public key.
+qrsign-cli key export --id 01 --out public-key.pem
+
+# 2. Encrypt with OpenSSL using PKCS#1 v1.5 padding.
+printf 'small secret' > secret.txt
+openssl pkeyutl -encrypt -pubin -inkey public-key.pem \
+  -pkeyopt rsa_padding_mode:pkcs1 -in secret.txt -out secret.enc
+
+# 3. Decrypt on the token.
+qrsign-cli decrypt --key-id 01 --ciphertext-file secret.enc --out secret.out
+```
+
+The reverse direction (encrypt on the token, decrypt with OpenSSL) is **not
+possible**, because the token private key is non-extractable and there is no
+private-key export command.
+
+Security notes:
+
+- PKCS#1 v1.5 is legacy padding. Use it for key wrapping or short secrets, not
+  as a general-purpose encryption scheme.
+- Decryption failures can reveal padding information if exposed as a network
+  service. This CLI is a local tool and does not provide an oracle API.
+- The command does not zeroize plaintext buffers in memory.
+- Only the token's RSA keys can be used. The current key is RSA-2048, so the
+  practical limit is 245 bytes.
+
 ### `pin change`
 
 ```bash
@@ -722,6 +848,8 @@ The exact object shapes follow the serializable structs in `src/token.rs`:
 | `cert import` | certificate import result |
 | `keygen rsa/ec` | key generation result |
 | `sign` | signature result including `signature_base64`, `message_sha256`, mechanism, key ID |
+| `encrypt` | encryption result including `ciphertext_base64`, `plaintext_bytes`, `ciphertext_bytes`, mechanism, key ID |
+| `decrypt` | decryption result including `plaintext_base64`, `ciphertext_bytes`, `plaintext_bytes`, mechanism, key ID |
 | `pin change` | PIN change result |
 | `pin info` | vendor PIN retry counters, raw `pin_flags`, and `pin_flags_hex` |
 | `token label` | old/new token label, role, and whether the label changed |
@@ -748,6 +876,9 @@ Common error codes include:
 - `invalid_object_id`, `object_id_exists`, `invalid_key_size`, `invalid_curve`
 - `certificate_exists`, `certificate_not_found`, `certificate_ambiguous`
 - `private_key_import_unsupported`
+- `empty_plaintext`, `empty_ciphertext`, `payload_too_large`,
+  `invalid_ciphertext`, `invalid_ciphertext_length`, `data_length_invalid`,
+  `key_type_inconsistent`
 - `confirmation_required`, `conflicting_output`, `conflicting_format`
 - `user_pin_init_failed` when `C_InitToken` completed but `C_InitPIN` did not
 - `vendor_module_load_failed`, `vendor_extension_unsupported`,
@@ -777,6 +908,9 @@ including after the vendor module has been loaded, so piping into tools such as
   token, create a CSR for that public key, and import the issued certificate.
 - The vendor module does not advertise `CKM_EC_KEY_PAIR_GEN`. Use RSA.
 - RSA key generation supports 1024- and 2048-bit keys on this token.
+- `encrypt`/`decrypt` use `CKM_RSA_PKCS` only and are limited to
+  `key_bytes - 11` plaintext bytes (117 bytes for RSA-1024, 245 for RSA-2048).
+  They are for small secrets and key wrapping, not file encryption.
 - Certificates can be imported as PEM, base64 DER, or raw DER.
 - Without a PIN, certificate listing is public and private-key matching is not
   checked. This is reported explicitly so it is not confused with “no key”.
@@ -893,6 +1027,9 @@ token using the vendor module. Verified operations included:
 - EC unsupported and forced-EC error reporting;
 - private-key import explanation;
 - SHA256-RSA-PKCS signing, with the signature verified by OpenSSL;
+- `encrypt`/`decrypt` round trips with `CKM_RSA_PKCS`, OpenSSL-to-token
+  decryption, base64 and raw file paths, JSON output, oversized-payload
+  rejection, and wrong-length ciphertext rejection;
 - `pin info` with human and JSON output, including the vendor retry counters and
   raw `pin_flags`;
 - `token label` with `--role so`, including a real rename and a restore to the
@@ -944,6 +1081,19 @@ that `--module` points to `libcastle_v2.so.1.0.0`, not an OpenSC or other
 PKCS#11 module. Older module builds may lack these auxiliary functions; the
 standard token, certificate, key, signing, and PIN commands still work without
 them.
+
+### Encryption payload rejected
+
+```text
+error[payload_too_large]: The payload is 300 bytes, but a 2048-bit RSA key can
+encrypt at most 245 bytes with PKCS#1 v1.5.
+```
+
+RSA with PKCS#1 v1.5 cannot encrypt arbitrary-size data. Encrypt a symmetric key
+or a short secret instead, and use that key for the bulk data. `decrypt` also
+rejects ciphertext that is not exactly the key size with
+`invalid_ciphertext_length`, and malformed base64 or ciphertext with
+`invalid_ciphertext`.
 
 ### Device is busy
 

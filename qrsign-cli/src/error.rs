@@ -106,6 +106,27 @@ impl AppError {
                     "attribute_invalid",
                     "The token rejected one of the requested object attributes.",
                 ),
+                RvError::DataLenRange | RvError::EncryptedDataLenRange => Self::new(
+                    "data_length_invalid",
+                    "The data length is not valid for this RSA mechanism.",
+                )
+                .with_hint(
+                    "PKCS#1 v1.5 encryption accepts at most key_bytes - 11 plaintext bytes and a ciphertext of exactly key_bytes bytes.",
+                ),
+                RvError::EncryptedDataInvalid | RvError::DataInvalid => Self::new(
+                    "invalid_ciphertext",
+                    "The token rejected the ciphertext as invalid.",
+                )
+                .with_hint(
+                    "Check that the ciphertext was produced by the matching public key with CKM_RSA_PKCS.",
+                ),
+                RvError::KeyTypeInconsistent | RvError::KeyHandleInvalid => Self::new(
+                    "key_type_inconsistent",
+                    "The selected key cannot be used for this operation.",
+                )
+                .with_hint(
+                    "Encrypt needs a token RSA public key; decrypt needs the matching token RSA private key.",
+                ),
                 RvError::GeneralError => Self::new(
                     "token_general_error",
                     "The vendor module reported CKR_GENERAL_ERROR for this token.",
