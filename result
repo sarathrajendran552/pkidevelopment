@@ -1,4 +1,0 @@
-C_Initialize rv=0x0
-C_GetSlotList(count) rv=0x0 n=1
-C_GetSlotList rv=0x0 slots=[1]
-C_GetTokenInfo(slot=1) rv=0x5

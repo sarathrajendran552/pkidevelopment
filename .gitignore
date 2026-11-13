@@ -1,0 +1,9 @@
+# Build outputs
+/target/
+**/target/
+/dist/
+**/dist/
+node_modules/
+__pycache__/
+*.pyc
+
