@@ -256,7 +256,12 @@ async fn shutdown_signal() {
 /// Vendor module filenames for the current platform, in preference order.
 fn module_file_names() -> &'static [&'static str] {
     #[cfg(windows)]
-    const NAMES: &[&str] = &["eps2003csp1164.dll", "eps2003csp11.dll"];
+    const NAMES: &[&str] = &[
+        "HYP2003csp11IND64.dll",
+        "eps2003csp1164.dll",
+        "eps2003csp11.dll",
+        "libcastle_v2.dll",
+    ];
     #[cfg(not(windows))]
     const NAMES: &[&str] = &["libcastle_v2.so.1.0.0"];
     NAMES
@@ -333,9 +338,13 @@ fn platform_dir() -> &'static str {
 }
 
 fn discover_keys_dir() -> Option<PathBuf> {
-    search_roots()
-        .into_iter()
-        .map(|root| root.join("keys"))
-        .find(|candidate| candidate.is_dir())
-        .and_then(|candidate| candidate.canonicalize().ok())
+    for root in search_roots() {
+        for name in &["cert", "certs", "keys"] {
+            let candidate = root.join(name);
+            if candidate.is_dir() {
+                return candidate.canonicalize().ok();
+            }
+        }
+    }
+    None
 }
