@@ -1,6 +1,9 @@
 use serde::Serialize;
 use std::{fs, path::Path};
 
+const SUPPORTED_VENDOR_IDS: &[&str] = &["096e", "2ccf"];
+const SUPPORTED_PRODUCT_IDS: &[&str] = &["0807", "080a", "080f"];
+
 #[derive(Debug, Clone, Serialize)]
 pub struct UsbDongle {
     pub sysfs_name: String,
@@ -30,7 +33,7 @@ pub fn scan_usb_dongles() -> Vec<UsbDongle> {
         let Some(vendor_id) = read_attr(&path, "idVendor") else {
             continue;
         };
-        if vendor_id != "096e" {
+        if !SUPPORTED_VENDOR_IDS.contains(&vendor_id.as_str()) {
             continue;
         }
         let Some(product_id) = read_attr(&path, "idProduct") else {
@@ -57,7 +60,8 @@ pub fn scan_usb_dongles() -> Vec<UsbDongle> {
 
         dongles.push(UsbDongle {
             sysfs_name: entry.file_name().to_string_lossy().to_string(),
-            supported: vendor_id == "096e" && product_id == "080a",
+            supported: SUPPORTED_VENDOR_IDS.contains(&vendor_id.as_str())
+                && SUPPORTED_PRODUCT_IDS.contains(&product_id.as_str()),
             vendor_id,
             product_id,
             manufacturer: read_attr(&path, "manufacturer"),

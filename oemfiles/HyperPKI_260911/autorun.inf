@@ -1,0 +1,9 @@
+[autorun]
+Defaulticon=autorun.exe, 0
+icon=autorun.exe, 0
+OPEN=autorun.exe
+RuntimePackage=HyperPKI_HYP2003_Setup.exe
+RegPath=Hypersecu\HyperPKI
+Product=HyperPKI_HYP2003
+Version=110260911
+OEMID=00860000

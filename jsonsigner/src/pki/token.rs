@@ -964,7 +964,7 @@ impl TokenService {
                 "This PKCS#11 module does not advertise EC key generation.",
             )
             .with_hint(
-                "The HYP2003 module advertises RSA key generation but not CKM_EC_KEY_PAIR_GEN. \
+                "The loaded module does not advertise CKM_EC_KEY_PAIR_GEN. \
                  Use --force to try the underlying function anyway.",
             )
             .with_details(format!(
@@ -1033,8 +1033,8 @@ impl TokenService {
                             "The token rejected EC key generation even though the attempt was forced.",
                         )
                         .with_hint(
-                            "The vendor module does not advertise CKM_EC_KEY_PAIR_GEN and returned \
-                             an unsupported/device error. Use RSA on this token.",
+                            "The loaded module does not advertise CKM_EC_KEY_PAIR_GEN and returned \
+                             an unsupported/device error. Use RSA when EC is unavailable.",
                         )
                         .with_details(error.to_string()));
                     }

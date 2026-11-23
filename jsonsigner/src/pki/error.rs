@@ -93,7 +93,7 @@ impl AppError {
                     "The token or PKCS#11 module does not support this mechanism.",
                 )
                 .with_hint(
-                    "The bundled Feitian/HYP2003 module advertises RSA key generation but not EC key generation.",
+                    "Check the token's advertised mechanisms; RSA key generation is always available.",
                 ),
                 RvError::TemplateInconsistent => Self::new(
                     "template_inconsistent",

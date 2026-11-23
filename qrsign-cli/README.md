@@ -10,7 +10,7 @@ project, its browser UI, and its Python demo remain unchanged.
 
 ## What it can do
 
-- Detect the Feitian USB dongle (`096e:080a`) through Linux sysfs.
+- Detect Feitian (`096e`) and Hypersecu (`2ccf`) PKI dongles through Linux sysfs.
 - Enumerate PKCS#11 slots, token flags, mechanisms, and the vendor module status.
 - List certificates, public keys, and private-key metadata.
 - Show full X.509 details, print PEM, or write decoded DER.
@@ -24,7 +24,8 @@ project, its browser UI, and its Python demo remain unchanged.
 - Create a self-signed v3 certificate for local testing, writing it to a file
   by default and optionally importing it onto the token.
 - Generate RSA-1024 and RSA-2048 keypairs on the token.
-- Attempt EC keypair generation and report the vendor limitation clearly.
+- Generate EC keypairs when the loaded module advertises
+  `CKM_EC_KEY_PAIR_GEN`.
 - Explain why private-key import is not supported by this token.
 - Sign text with a token private key using PKCS#1 v1.5 mechanisms.
 - Encrypt small payloads with a token RSA public key and decrypt them with the
@@ -45,22 +46,25 @@ The CLI reuses the token and certificate logic from the web app:
 | --- | --- |
 | `src/token.rs` | Copied from `../qrsign/src/token.rs`. PKCS#11 operations are shared. HTTP status codes were replaced with CLI error constructors and hints were reworded for CLI flags. The CLI-specific additions are the vendor auxiliary calls `EP_SetTokenLabel` and `EP_GetPinInfo`, plus RSA `CKM_RSA_PKCS` encrypt/decrypt helpers. |
 | `src/cert.rs` | Copied from the web app. X.509 parsing, PEM, base64, and DER helpers. |
-| `src/usb.rs` | Copied from the web app. Linux sysfs detection for the Feitian dongle. |
+| `src/usb.rs` | Copied from the web app. Linux sysfs detection for Feitian and Hypersecu dongles. |
 | `src/error.rs` | CLI-specific rewrite. Same descriptive error codes, hints, and PKCS#11 mapping, but no axum/HTTP dependency. |
 | `src/x509.rs` | CLI-specific pure-Rust X.509 construction (`x509-cert`, `rsa`, `der`). Builds the TBS DER locally and asks the token to sign it with `CKM_SHA256_RSA_PKCS`. |
 | `src/main.rs` | New CLI entry point using clap, rpassword, JSON output, module discovery, and command dispatch. |
-| `vendor/libcastle_v2.so.1.0.0` | Copy of the vendor PKCS#11 module used by the web app. |
+| `vendor/libcastle_v2.so.1.0.0` | Bundled 2026 HyperPKI HYP2003 Linux module; supports both Feitian and Hypersecu variants. |
 
 The CLI does not include axum, tokio, tower-http, or any web-server code. It
 drives the token synchronously, like a normal local administration tool.
 
 ## Requirements
 
-- Linux, with the token attached as USB `096e:080a`.
+- Linux, with the token attached as USB `096e:080a` (Feitian ePass2003) or
+  `2ccf:080a` (Hypersecu HYP2003).
 - Rust and Cargo with edition-2024 support.
-- The Feitian vendor PKCS#11 module, normally
+- The vendor PKCS#11 module, normally
   `/usr/lib/libcastle_v2.so.1.0.0` or the bundled
-  `vendor/libcastle_v2.so.1.0.0`.
+  `vendor/libcastle_v2.so.1.0.0`. The bundled 2026 HyperPKI build supports
+  both the Feitian and Hypersecu USB IDs; it was obtained from Hypersecu's
+  updates page at <https://www.hypersecu.com/updates-india>.
 - Permission to open the USB device. Depending on the distribution this may
   require a udev rule, membership in a suitable group, or root.
 - A healthy, initialized token for operations that use a PIN.
@@ -186,7 +190,7 @@ output. Commands that read or write token objects do need it and return a
 qrsign-cli [--module <PATH>] [--json] <COMMAND>
 
 Commands:
-  devices  List detected Feitian USB dongles
+  devices  List detected Feitian/Hypersecu USB dongles
   info     Show module, USB dongle, and PKCS#11 slot overview
   slots    List PKCS#11 slots and token status
   objects  List certificates, public keys, and private keys
@@ -214,9 +218,11 @@ qrsign-cli devices
 qrsign-cli devices --json
 ```
 
-Reads `/sys/bus/usb/devices` and lists devices whose vendor ID is `096e`.
-The human output includes product, manufacturer, serial, device node, whether
-the node currently exists, and the sysfs device name.
+Reads `/sys/bus/usb/devices` and lists devices whose vendor ID is `096e`
+(Feitian) or `2ccf` (Hypersecu). The human output includes product,
+manufacturer, serial, device node, whether the node currently exists, and the
+sysfs device name. Devices with product ID `0807`, `080a`, or `080f` are marked
+as supported.
 
 `--json` prints an array of USB dongle objects.
 
@@ -231,7 +237,7 @@ Diagnostic overview. It shows:
 
 - the resolved module path and whether the module loaded;
 - module load or slot-enumeration errors, hints, and details;
-- detected Feitian USB dongles;
+- detected Feitian/Hypersecu USB dongles;
 - PKCS#11 slots and token information when the module is available.
 
 `info` is intentionally diagnostic: it exits successfully after printing a
@@ -282,8 +288,10 @@ Lists the EC curves the CLI knows about:
 | `p521`, `P-521 (secp521r1)`, `secp521r1` | 521 | `1.3.132.0.35` |
 | `secp256k1`, `k256` | 256 | `1.3.132.0.10` |
 
-The vendor module does not advertise EC key generation, so the list is mainly
-useful when testing `keygen ec --force`.
+EC key generation depends on the loaded module and token firmware. The bundled
+2026 module advertises `CKM_EC_KEY_PAIR_GEN` on the tested HYP2003 token; run
+`slots` to confirm the capability on your token. When EC is unavailable, use
+RSA.
 
 ### `cert list`
 
@@ -486,13 +494,15 @@ qrsign-cli keygen ec --curve p256 --force
 qrsign-cli keygen ec --curve P-384 --label "EC test"
 ```
 
-The vendor module advertises RSA key generation but not
-`CKM_EC_KEY_PAIR_GEN`. Without `--force`, the command returns `ec_unsupported`
-and includes the advertised mechanism list.
+`keygen ec` checks whether the loaded module advertises
+`CKM_EC_KEY_PAIR_GEN`. The bundled 2026 module advertises it on the tested
+HYP2003 token. Without `--force`, a module that does not advertise the mechanism
+returns `ec_unsupported` and includes the advertised mechanism list.
 
-`--force` deliberately tries the underlying EC call. On this token a forced
-P-256 attempt returned `CKR_DEVICE_ERROR` and created no key objects; the CLI
-reports that as `ec_unsupported`. Use RSA on this token.
+`--force` deliberately tries the underlying EC call even when the mechanism is
+not advertised. Older vendor modules or firmware may still return
+`CKR_DEVICE_ERROR`; the CLI reports that as `ec_unsupported`. Use RSA when EC is
+unavailable.
 
 ### `keygen import-private`
 
@@ -906,7 +916,9 @@ including after the vendor module has been loaded, so piping into tools such as
   command and no attempt to read private-key material.
 - Private-key import is unsupported by the firmware. Generate the keypair on the
   token, create a CSR for that public key, and import the issued certificate.
-- The vendor module does not advertise `CKM_EC_KEY_PAIR_GEN`. Use RSA.
+- EC key generation requires the loaded module to advertise
+  `CKM_EC_KEY_PAIR_GEN`. The bundled 2026 module supports it on the tested
+  HYP2003 token; use `slots` to confirm on other firmware.
 - RSA key generation supports 1024- and 2048-bit keys on this token.
 - `encrypt`/`decrypt` use `CKM_RSA_PKCS` only and are limited to
   `key_bytes - 11` plaintext bytes (117 bytes for RSA-1024, 245 for RSA-2048).
@@ -973,7 +985,7 @@ qrsign-cli/
 │   ├── token.rs     PKCS#11 operations (copied from ../qrsign) plus vendor
 │   │                auxiliary calls for PIN info and token labels
 │   ├── cert.rs      X.509/PEM/base64/DER helpers (copied from ../qrsign)
-│   └── usb.rs       Linux sysfs Feitian detection (copied from ../qrsign)
+│   └── usb.rs       Linux sysfs Feitian/Hypersecu detection (copied from ../qrsign)
 └── vendor/
     └── libcastle_v2.so.1.0.0
 ```
@@ -1051,9 +1063,10 @@ Pass `--module`, set `QRSIGN_PKCS11_MODULE`, or place the vendor library at
 
 ### USB dongle not listed
 
-`devices` reads `/sys/bus/usb/devices` and looks for vendor ID `096e`. Inside a
-container the sysfs view or USB permissions may be incomplete. Check the host
-with `lsusb` and confirm the device is present as `096e:080a`.
+`devices` reads `/sys/bus/usb/devices` and looks for vendor ID `096e`
+(Feitian) or `2ccf` (Hypersecu). Inside a container the sysfs view or USB
+permissions may be incomplete. Check the host with `lsusb` and confirm the
+device is present as `096e:080a` or `2ccf:080a`.
 
 ### `CKR_GENERAL_ERROR` or an erased/uninitialized token
 

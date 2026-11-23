@@ -89,7 +89,7 @@ struct Cli {
 
 #[derive(Subcommand, Debug)]
 enum Command {
-    /// List detected Feitian USB dongles
+    /// List detected Feitian/Hypersecu USB dongles
     Devices,
 
     /// Show module, USB dongle, and PKCS#11 slot overview
@@ -370,7 +370,7 @@ enum KeygenCommand {
     /// Generate an RSA keypair on the token
     Rsa(RsaKeygenArgs),
 
-    /// Attempt EC keypair generation (unsupported by this vendor module)
+    /// Generate an EC keypair on the token when supported
     Ec(EcKeygenArgs),
 
     /// Explain why private-key import is not supported on this token
@@ -1916,11 +1916,11 @@ fn print_cli_error(error: &AppError, json: bool) {
 fn print_devices(devices: &[UsbDongle]) {
     reset_sigpipe();
     if devices.is_empty() {
-        println!("No Feitian (096e) USB dongles were found.");
+        println!("No Feitian/Hypersecu (096e/2ccf) USB dongles were found.");
         return;
     }
 
-    println!("Feitian USB dongles ({})", devices.len());
+    println!("Feitian/Hypersecu USB dongles ({})", devices.len());
     for (index, device) in devices.iter().enumerate() {
         println!(
             "  [{}] {}:{}  {}",

@@ -68,8 +68,12 @@ origin.
   | Linux x86-64 | `libcastle_v2.so.1.0.0` | `vendor/` | USB (`libusb`) |
   | Windows x64 | `eps2003csp1164.dll` | `vendor/windows/` | Windows PC/SC |
 
-- **Linux:** USB access to the token (`096e:080a`) normally needs a udev
-  `uaccess` rule or appropriate group membership.
+  The bundled Linux module is the 2026 HyperPKI build and supports both Feitian
+  and Hypersecu USB IDs. It was obtained from Hypersecu's updates page at
+  <https://www.hypersecu.com/updates-india>.
+
+- **Linux:** USB access to the token (`096e:080a` or `2ccf:080a`) normally
+  needs a udev `uaccess` rule or appropriate group membership.
 - **Windows:** the token must be visible to the Windows Smart Card service
   (`SCardSvr`). The Windows 10/11 inbox CCID driver is sufficient; installing
   the vendor middleware is **not** required for the bundled HyperPKI module.
@@ -732,7 +736,7 @@ file-key scanner/decryption helpers.
 | `module_loaded: false` in health | Module not found or failed to load | Pass `--module`, set `QRSIGN_PKCS11_MODULE`, or check `vendor/` |
 | `token_not_present` on Windows | Wrong vendor module, or the card is not visible to PC/SC | Run `jsonsigner --list-slots`; use the bundled HyperPKI DLL; check Device Manager and `SCardSvr` |
 | Token present but no keys | Token has no public objects, or the module cannot read them | Run `--list-slots` and `GET /api/slots`; reinsert the token; try the vendor middleware module |
-| `token_not_present` on Linux | Dongle missing, USB permission, or `pcscd` conflict | Reinsert, check `lsusb`, stop `pcscd`, fix udev permissions |
+| `token_not_present` on Linux | Dongle missing, USB permission, or `pcscd` conflict | Reinsert, check `lsusb` for `096e:080a` or `2ccf:080a`, stop `pcscd`, fix udev permissions |
 | `/api/keys` takes about a minute on Windows | Service is running in session 0 (SSH/service) | Start it from the interactive desktop session; otherwise use a longer client timeout |
 | `pin_incorrect` | Wrong PIN | Stop. Verify the PIN; do not guess repeatedly |
 | `pin_locked` | Too many wrong attempts | Use the vendor/PUK recovery workflow |
