@@ -19,9 +19,9 @@ use serde::Serialize;
 use crate::{
     error::AppError,
     token::{
-        CURVES, CertificateEntry, CertificateImportResult, CertificateList, KeyGenerationResult,
-        KeySummary, ObjectList, PinChangeResult, PinInfo, SlotSummary, TokenInitResult,
-        TokenLabelResult, TokenService, format_hex_id, parse_hex_id,
+        AesKeyGenerationResult, CURVES, CertificateEntry, CertificateImportResult, CertificateList,
+        KeyGenerationResult, KeySummary, ObjectList, PinChangeResult, PinInfo, SlotSummary,
+        TokenInitResult, TokenLabelResult, TokenService, format_hex_id, parse_hex_id,
     },
     usb::{UsbDongle, scan_usb_dongles},
 };
@@ -30,6 +30,8 @@ const AFTER_HELP: &str = "\
 PIN handling:
   Prefer the secure prompt (omit --pin) or QRSIGN_PIN. Passing a PIN with --pin
   can expose it in shell history and process listings.
+  Decryption (RSA and AES) needs the user PIN. On the HYP2003 module, decrypting
+  a persistent AES key requires a login even when the key has CKA_PRIVATE=false.
 
 Environment:
   QRSIGN_PKCS11_MODULE   PKCS#11 module path
@@ -55,6 +57,9 @@ Examples:
   qrsign-cli sign --key-id 01 --message-file message.txt --signature-out message.sig
   qrsign-cli encrypt --key-id 01 --message \"secret\"
   qrsign-cli decrypt --key-id 01 --ciphertext-file secret.enc --out secret.bin
+  qrsign-cli keygen aes --label \"qrsign AES\" --bits 256
+  qrsign-cli encrypt --mechanism aes-cbc-pad --key-id 01 --message \"secret\"
+  qrsign-cli decrypt --mechanism aes-cbc-pad --key-id 01 --ciphertext-file secret.enc
   qrsign-cli pin info
   qrsign-cli token label \"My Token\" --role so
 
@@ -69,7 +74,7 @@ Use --help on any subcommand for its specific arguments.";
                   PKCS#11 module directly, lists token objects, generates RSA keys, attempts \
                   EC generation, imports certificates, exports public keys, creates PKCS#10 \
                   requests and self-signed certificates, signs messages, encrypts and decrypts \
-                  small RSA payloads, changes PINs, reads vendor PIN retry counters, renames the \
+                  with RSA or token-backed AES, changes PINs, reads vendor PIN retry counters, renames the \
                   token without erasing objects, and can initialize the token with an explicit \
                   destructive-operation guard.",
     after_help = AFTER_HELP
@@ -119,10 +124,10 @@ enum Command {
     /// Sign a text message with a token private key
     Sign(SignArgs),
 
-    /// Encrypt a small payload with a token RSA public key (CKM_RSA_PKCS)
+    /// Encrypt with a token RSA public key or AES secret key
     Encrypt(EncryptArgs),
 
-    /// Decrypt a small payload with a token RSA private key (CKM_RSA_PKCS)
+    /// Decrypt with a token RSA private key or AES secret key
     Decrypt(DecryptArgs),
 
     /// PIN management
@@ -373,8 +378,33 @@ enum KeygenCommand {
     /// Generate an EC keypair on the token when supported
     Ec(EcKeygenArgs),
 
+    /// Generate a persistent AES key on the token for token-side encryption
+    Aes(AesKeygenArgs),
+
     /// Explain why private-key import is not supported on this token
     ImportPrivate,
+}
+
+#[derive(Args, Debug)]
+struct AesKeygenArgs {
+    /// PKCS#11 slot ID
+    #[arg(short, long, default_value_t = 1, value_name = "SLOT")]
+    slot: u64,
+
+    #[command(flatten)]
+    pin: PinOption,
+
+    /// Label for the AES key object
+    #[arg(long, default_value = "AES key", value_name = "LABEL")]
+    label: String,
+
+    /// Explicit CKA_ID in hex. Omit to generate a random ID.
+    #[arg(long, value_name = "HEX")]
+    id: Option<String>,
+
+    /// AES key size in bits. The token supports 128 and 256.
+    #[arg(long, default_value_t = 256, value_name = "BITS")]
+    bits: usize,
 }
 
 #[derive(Args, Debug)]
@@ -487,7 +517,10 @@ struct EncryptArgs {
     #[arg(short, long, default_value_t = 1, value_name = "SLOT")]
     slot: u64,
 
-    /// CKA_ID of the RSA public key
+    #[command(flatten)]
+    pin: PinOption,
+
+    /// CKA_ID of the RSA public key or AES secret key
     #[arg(long, value_name = "HEX")]
     key_id: String,
 
@@ -495,7 +528,7 @@ struct EncryptArgs {
     #[arg(
         long,
         value_enum,
-        default_value = "rsa-pkcs",
+        default_value = "aes-cbc-pad",
         ignore_case = true,
         value_name = "MECHANISM"
     )]
@@ -523,7 +556,7 @@ struct DecryptArgs {
     #[command(flatten)]
     pin: PinOption,
 
-    /// CKA_ID of the RSA private key
+    /// CKA_ID of the RSA private key or AES secret key
     #[arg(long, value_name = "HEX")]
     key_id: String,
 
@@ -531,7 +564,7 @@ struct DecryptArgs {
     #[arg(
         long,
         value_enum,
-        default_value = "rsa-pkcs",
+        default_value = "aes-cbc-pad",
         ignore_case = true,
         value_name = "MECHANISM"
     )]
@@ -553,13 +586,19 @@ struct DecryptArgs {
 #[derive(ValueEnum, Debug, Clone, Copy, PartialEq, Eq)]
 enum CryptMechanism {
     RsaPkcs,
+    AesCbcPad,
 }
 
 impl CryptMechanism {
     fn token_name(self) -> &'static str {
         match self {
             Self::RsaPkcs => "RSA-PKCS",
+            Self::AesCbcPad => "AES-CBC-PAD",
         }
+    }
+
+    fn is_aes(self) -> bool {
+        matches!(self, Self::AesCbcPad)
     }
 }
 
@@ -1241,6 +1280,23 @@ fn cmd_keygen(module: Option<&Path>, command: KeygenCommand, json: bool) -> Resu
                 Ok(())
             }
         }
+        KeygenCommand::Aes(args) => {
+            let service = open_service(module)?;
+            let pin = resolve_pin(args.pin.pin, &["QRSIGN_PIN"], "Token user PIN", "--pin")?;
+            let result = service.generate_aes_key(
+                args.slot,
+                &pin,
+                &args.label,
+                args.id.as_deref(),
+                args.bits,
+            )?;
+            if json {
+                print_json(&result)
+            } else {
+                print_aes_key_generation(&result);
+                Ok(())
+            }
+        }
         KeygenCommand::ImportPrivate => Err(AppError::unprocessable(
             "private_key_import_unsupported",
             "This token does not accept externally generated private keys.",
@@ -1301,12 +1357,17 @@ fn cmd_sign(module: Option<&Path>, args: SignArgs, json: bool) -> Result<(), App
 fn cmd_encrypt(module: Option<&Path>, args: EncryptArgs, json: bool) -> Result<(), AppError> {
     let plaintext = read_binary_message(args.message, args.message_file.as_deref())?;
     let service = open_service(module)?;
-    let result = service.encrypt(
-        args.slot,
-        &args.key_id,
-        &plaintext,
-        args.mechanism.token_name(),
-    )?;
+    let result = if args.mechanism.is_aes() {
+        let pin = optional_pin(args.pin.pin);
+        service.encrypt_aes(args.slot, pin.as_deref(), &args.key_id, &plaintext)?
+    } else {
+        service.encrypt(
+            args.slot,
+            &args.key_id,
+            &plaintext,
+            args.mechanism.token_name(),
+        )?
+    };
 
     if let Some(path) = args.out.as_deref() {
         let ciphertext = STANDARD
@@ -1348,14 +1409,22 @@ fn cmd_encrypt(module: Option<&Path>, args: EncryptArgs, json: bool) -> Result<(
 fn cmd_decrypt(module: Option<&Path>, args: DecryptArgs, json: bool) -> Result<(), AppError> {
     let ciphertext = read_ciphertext(args.ciphertext, args.ciphertext_file.as_deref())?;
     let service = open_service(module)?;
-    let pin = resolve_pin(args.pin.pin, &["QRSIGN_PIN"], "Token user PIN", "--pin")?;
-    let result = service.decrypt(
-        args.slot,
-        &pin,
-        &args.key_id,
-        &ciphertext,
-        args.mechanism.token_name(),
-    )?;
+    let result = if args.mechanism.is_aes() {
+        // Persistent (CKA_TOKEN) AES keys can only be decrypted in a logged-in
+        // session; the vendor module reports the missing login as
+        // CKR_SESSION_HANDLE_INVALID. Always obtain the user PIN here.
+        let pin = resolve_pin(args.pin.pin, &["QRSIGN_PIN"], "Token user PIN", "--pin")?;
+        service.decrypt_aes(args.slot, Some(&pin), &args.key_id, &ciphertext)?
+    } else {
+        let pin = resolve_pin(args.pin.pin, &["QRSIGN_PIN"], "Token user PIN", "--pin")?;
+        service.decrypt(
+            args.slot,
+            &pin,
+            &args.key_id,
+            &ciphertext,
+            args.mechanism.token_name(),
+        )?
+    };
 
     if let Some(path) = args.out.as_deref() {
         let plaintext = STANDARD
@@ -2057,6 +2126,16 @@ fn print_objects(objects: &ObjectList) {
         }
     }
 
+    println!();
+    println!("Secret keys ({})", objects.secret_keys.len());
+    if objects.secret_keys.is_empty() {
+        println!("  (none visible)");
+    } else {
+        for (index, key) in objects.secret_keys.iter().enumerate() {
+            print_key_summary(key, index + 1);
+        }
+    }
+
     print_warnings(&objects.warnings);
 }
 
@@ -2241,6 +2320,25 @@ fn print_key_generation(result: &KeyGenerationResult) {
         print_key_summary(private_key, 1);
     }
     println!("Issue or import a certificate for the public key before signing.");
+}
+
+fn print_aes_key_generation(result: &AesKeyGenerationResult) {
+    reset_sigpipe();
+    println!(
+        "Generated {} key on slot {}",
+        result.key_type, result.slot_id
+    );
+    println!("  CKA_ID: {}", result.id_hex);
+    println!("  Label: {}", result.label);
+    println!("  Key size: {} bits", result.key_bits);
+    println!("  Mechanism: {}", result.mechanism);
+    if let Some(key) = &result.key {
+        print_key_summary(key, 1);
+    }
+    println!(
+        "Encrypt with: qrsign-cli encrypt --mechanism aes-cbc-pad --key-id {} --message ...",
+        result.id_hex
+    );
 }
 
 fn print_certificate_import(result: &CertificateImportResult) {

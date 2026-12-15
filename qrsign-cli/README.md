@@ -29,7 +29,12 @@ project, its browser UI, and its Python demo remain unchanged.
 - Explain why private-key import is not supported by this token.
 - Sign text with a token private key using PKCS#1 v1.5 mechanisms.
 - Encrypt small payloads with a token RSA public key and decrypt them with the
-  matching token private key, using `CKM_RSA_PKCS` (PKCS#1 v1.5).
+  matching token private key, using `CKM_RSA_PKCS` (PKCS#1 v1.5), on modules
+  that implement RSA encryption.
+- Generate a persistent AES key and encrypt/decrypt data on the token with
+  `CKM_AES_CBC_PAD`, which is the working encryption path on the HYP2003 Linux
+  module. On that module, decrypting a persistent AES key requires the user PIN
+  (the vendor library rejects token-key decryption in a public session).
 - Change the user or SO PIN.
 - Read vendor PIN retry counters and raw PIN flags with `EP_GetPinInfo`.
 - Change the token label with `EP_SetTokenLabel` without reinitializing the
@@ -44,7 +49,7 @@ The CLI reuses the token and certificate logic from the web app:
 
 | File | Origin / CLI adaptation |
 | --- | --- |
-| `src/token.rs` | Copied from `../qrsign/src/token.rs`. PKCS#11 operations are shared. HTTP status codes were replaced with CLI error constructors and hints were reworded for CLI flags. The CLI-specific additions are the vendor auxiliary calls `EP_SetTokenLabel` and `EP_GetPinInfo`, plus RSA `CKM_RSA_PKCS` encrypt/decrypt helpers. |
+| `src/token.rs` | Copied from `../qrsign/src/token.rs`. PKCS#11 operations are shared. HTTP status codes were replaced with CLI error constructors and hints were reworded for CLI flags. The CLI-specific additions are the vendor auxiliary calls `EP_SetTokenLabel` and `EP_GetPinInfo`, plus RSA `CKM_RSA_PKCS` and AES `CKM_AES_CBC_PAD` encrypt/decrypt helpers. |
 | `src/cert.rs` | Copied from the web app. X.509 parsing, PEM, base64, and DER helpers. |
 | `src/usb.rs` | Copied from the web app. Linux sysfs detection for Feitian and Hypersecu dongles. |
 | `src/error.rs` | CLI-specific rewrite. Same descriptive error codes, hints, and PKCS#11 mapping, but no axum/HTTP dependency. |
@@ -92,6 +97,15 @@ cargo clippy --all-targets
 The debug build used during development is also available at
 `target/debug/qrsign-cli`.
 
+The `--` separates Cargo's own arguments from the program's. Put it **before**
+the subcommand:
+
+```bash
+cargo run -- --help              # top-level help
+cargo run -- decrypt --help      # help for one subcommand
+cargo run -- decrypt -- --help   # wrong: --help reaches the program as a stray argument
+```
+
 ## Quick start
 
 ```bash
@@ -132,12 +146,19 @@ QRSIGN_PIN='<TOKEN_USER_PIN>' ./target/release/qrsign-cli objects
 # Sign a text message. The default output is base64 on stdout.
 ./target/release/qrsign-cli sign --key-id 01 --message "hello"
 
-# Encrypt a small secret with the token public key. No login is required.
-# The default output is base64 on stdout.
-./target/release/qrsign-cli encrypt --key-id 01 --message "secret"
+# Encryption on the HYP2003 Linux module uses token-backed AES. Generate a
+# persistent key once (this needs the user PIN) and note the CKA_ID it prints.
+./target/release/qrsign-cli keygen aes --label "CLI AES" --bits 256
 
-# Decrypt it with the token private key. This prompts for the user PIN.
-./target/release/qrsign-cli decrypt --key-id 01 --ciphertext "<BASE64>"
+# Encrypt. The default output is base64 on stdout; --out writes raw bytes.
+./target/release/qrsign-cli encrypt --mechanism aes-cbc-pad --key-id <HEX> \
+  --message "secret"
+
+# Decrypt it. Persistent AES keys need the user PIN on HYP2003; omit --pin to
+# be prompted. The RSA path (--mechanism rsa-pkcs) only works on modules that
+# implement RSA encryption, which this Linux build does not.
+./target/release/qrsign-cli decrypt --mechanism aes-cbc-pad --key-id <HEX> \
+  --ciphertext "<BASE64>"
 
 # Read vendor PIN retry counters. This is read-only and needs no PIN.
 ./target/release/qrsign-cli pin info
@@ -199,8 +220,8 @@ Commands:
   keygen   Key operations: rsa, ec, import-private
   key      Public-key operations: export
   sign     Sign a text message with a token private key
-  encrypt  Encrypt a small payload with a token RSA public key
-  decrypt  Decrypt a small payload with a token RSA private key
+  encrypt  Encrypt with a token RSA public key or AES secret key
+  decrypt  Decrypt with a token RSA private key or AES secret key
   pin      PIN management: change, info
   token    Token metadata operations: label
   init     Destructively initialize the token
@@ -560,18 +581,27 @@ qrsign-cli encrypt --key-id 01 --message-file secret.bin
 printf 'secret' | qrsign-cli encrypt --key-id 01
 qrsign-cli encrypt --key-id 01 --message-file secret.bin --out secret.enc
 qrsign-cli encrypt --key-id 01 --message "secret" --json
+qrsign-cli encrypt --mechanism rsa-pkcs --key-id 01 --message "secret"
 ```
 
-Encrypts a small payload with the token RSA public key using `CKM_RSA_PKCS`
-(PKCS#1 v1.5). Only the public key object is used, so **no login or PIN is
-required**. The public key is selected by `--key-id`, the same CKA_ID that
-`key export` and `objects` display.
+Encrypts with the selected token key. The default mechanism is `aes-cbc-pad`,
+which uses a persistent AES secret key (see
+[AES encryption](#aes-encryption-recommended-on-hyp2003-linux)). On HYP2003 it
+works without a login; if `--pin`/`QRSIGN_PIN` is supplied the command logs in
+first. Decryption of the same key still requires the PIN. The key is selected by
+`--key-id`, the same CKA_ID that `objects` displays.
+
+The `rsa-pkcs` mechanism uses a token RSA public key with `CKM_RSA_PKCS`
+(PKCS#1 v1.5); only the public key object is used, so no login or PIN is
+required. That path only works on modules that actually implement RSA
+encryption — the HYP2003 Linux `libcastle` build does **not** — so pass
+`--mechanism rsa-pkcs` only where RSA encryption is supported.
 
 Options:
 
-- `--key-id <HEX>`: required CKA_ID of the RSA public key;
-- `--mechanism`: `rsa-pkcs` (default). This is the only mechanism the CLI
-  exposes for `encrypt`/`decrypt` on this token;
+- `--key-id <HEX>`: required CKA_ID of the RSA public key or AES secret key;
+- `--mechanism`: `aes-cbc-pad` (default) for token-backed AES encryption (see
+  below) or `rsa-pkcs` on modules that implement RSA encryption;
 - `--message <TEXT>` or `--message-file <FILE>`; use `-` for stdin; if neither
   is given, read stdin. `--message` is treated as UTF-8 bytes; `--message-file`
   and stdin are read as raw bytes;
@@ -594,16 +624,24 @@ qrsign-cli decrypt --key-id 01 --ciphertext-file secret.enc
 cat secret.enc | qrsign-cli decrypt --key-id 01
 qrsign-cli decrypt --key-id 01 --ciphertext-file secret.enc --out secret.bin
 QRSIGN_PIN='<TOKEN_USER_PIN>' qrsign-cli decrypt --key-id 01 --ciphertext-file secret.enc
+qrsign-cli decrypt --mechanism rsa-pkcs --key-id 01 --ciphertext-file secret.enc --pin
 ```
 
-Decrypts a payload with the token RSA private key using `CKM_RSA_PKCS`
-(PKCS#1 v1.5). This is a private-key operation, so it needs the user PIN like
-`sign`. The private key is selected by `--key-id`.
+Decrypts with the selected token key. The default mechanism is `aes-cbc-pad`,
+which decrypts `IV || AES-CBC-PAD` data with a persistent AES secret key. On the
+HYP2003 Linux module this **requires the user PIN**, even though the key has
+`CKA_PRIVATE=false`: the vendor module rejects `C_DecryptInit` for `CKA_TOKEN`
+keys in a public session. The CLI asks for the PIN (or reads `QRSIGN_PIN`) and
+reports `login_required` if the module still refuses.
+
+The `rsa-pkcs` mechanism decrypts a small payload with the token RSA private key
+using `CKM_RSA_PKCS` (PKCS#1 v1.5). That is a private-key operation as well, so it
+also needs the user PIN like `sign`.
 
 Options:
 
-- `--key-id <HEX>`: required CKA_ID of the RSA private key;
-- `--mechanism`: `rsa-pkcs` (default);
+- `--key-id <HEX>`: required CKA_ID of the RSA private key or AES secret key;
+- `--mechanism`: `aes-cbc-pad` (default) or `rsa-pkcs`;
 - `--ciphertext <BASE64>`: base64 ciphertext;
 - `--ciphertext-file <FILE>`: raw ciphertext file; use `-` for stdin; if neither
   is given, read stdin as raw bytes;
@@ -618,12 +656,67 @@ qrsign-cli decrypt --key-id 01 --ciphertext-file secret.enc > secret.b64
 base64 -d secret.b64 > secret.out
 ```
 
+### AES encryption (recommended on HYP2003 Linux)
+
+Some vendor modules advertise `CKM_RSA_PKCS` for signing only and return
+`CKR_GENERAL_ERROR` from `C_EncryptInit`; `CKM_RSA_PKCS_OAEP` is advertised but
+rejected for real RSA keys. If `pkcs11-tool -M` shows `RSA-PKCS` without
+`encrypt`/`decrypt`, use token-backed AES instead. On the HYP2003 Linux module
+AES-CBC-PAD is real hardware crypto.
+
+Create a persistent AES key once (this needs the user PIN):
+
+```bash
+qrsign-cli keygen aes --label "qrsign AES" --bits 256
+```
+
+The command prints the new key's CKA_ID. Then encrypt and decrypt with
+`--mechanism aes-cbc-pad`:
+
+```bash
+qrsign-cli encrypt --mechanism aes-cbc-pad --key-id <HEX> \
+  --message-file secret.bin --out secret.enc
+qrsign-cli decrypt --mechanism aes-cbc-pad --key-id <HEX> \
+  --ciphertext-file secret.enc --out secret.out --pin
+```
+
+The key is created with `CKA_PRIVATE=false` and `CKA_SENSITIVE=true`, so its
+value cannot be read out. Encryption with the key works without a login, but on
+the HYP2003 Linux module **decryption of a persistent (`CKA_TOKEN`) key requires
+the user PIN**. The module enforces this inside `C_DecryptInit` and misreports a
+missing login as `CKR_SESSION_HANDLE_INVALID`; the CLI detects that and asks for
+the PIN (or uses `QRSIGN_PIN`) before reporting a clear `login_required` error.
+`decrypt --mechanism aes-cbc-pad` therefore behaves like `sign` and the RSA
+decrypt path:
+
+```bash
+qrsign-cli decrypt --mechanism aes-cbc-pad --key-id <HEX> \
+  --ciphertext-file secret.enc --out secret.out --pin
+QRSIGN_PIN='<TOKEN_USER_PIN>' qrsign-cli decrypt --mechanism aes-cbc-pad \
+  --key-id <HEX> --ciphertext-file secret.enc
+```
+
+The ciphertext is `IV || AES-256-CBC-PAD(plaintext)`: a fresh random 16-byte IV
+is generated on the token and prepended, so the file is self-contained.
+`encrypt_aes`/`decrypt_aes` use `C_EncryptUpdate`/`C_EncryptFinal` and
+`C_DecryptUpdate`/`C_DecryptFinal` because this module's single-part AES decrypt
+is unreliable.
+
+Persistent AES keys consume one of a small, fixed set of token key slots. The
+HYP2003 module allocates AES keys from `CKA_ID` range `0x0511`–`0x051A`, so a
+token holds at most **10 persistent AES keys** regardless of free memory. Session
+keys (used by the tests) do not consume a slot. Delete unused keys with the
+vendor tooling before rotating; the CLI does not expose key destruction.
+
 ### RSA encryption limits and interoperability
 
-`encrypt` and `decrypt` are deliberately **small-payload** operations, not a
-file-encryption tool. The token advertises `CKM_RSA_PKCS` and `CKM_RSA_X_509`,
-but the CLI exposes only `CKM_RSA_PKCS`, which uses PKCS#1 v1.5 padding. That
-padding costs 11 bytes, so the maximum plaintext is:
+`encrypt` and `decrypt` with `--mechanism rsa-pkcs` are deliberately
+**small-payload** operations, and only work on modules that actually implement
+RSA encryption. The HYP2003 Linux `libcastle` build is **not** one of them: it
+advertises `CKM_RSA_PKCS` for sign/verify only and rejects `C_EncryptInit` with
+`CKR_GENERAL_ERROR`. The CLI exposes `CKM_RSA_PKCS`, which uses PKCS#1 v1.5
+padding. That padding costs 11 bytes, so the maximum plaintext for a module that
+does support it is:
 
 | Key size | Ciphertext size | Maximum plaintext |
 | --- | --- | --- |
@@ -634,9 +727,9 @@ Larger payloads fail with `payload_too_large`. Ciphertext of the wrong length
 fails with `invalid_ciphertext_length`, and malformed ciphertext fails with
 `invalid_ciphertext`.
 
-Encrypting a symmetric key and using that key for bulk data is the normal way to
-combine RSA with large files. The CLI does not implement that hybrid scheme; it
-encrypts the small payload you give it.
+For bulk data on a module without RSA encryption, use the token-backed
+`--mechanism aes-cbc-pad` workflow above. The CLI still does not implement an
+RSA-wrapped hybrid scheme (`RSA` encrypting a symmetric key).
 
 Interoperability with OpenSSL:
 
@@ -803,7 +896,7 @@ Environment variables:
 
 | Variable | Used by |
 | --- | --- |
-| `QRSIGN_PIN` | User PIN for `objects`, `cert list`, `cert show`, `cert import`, `keygen rsa/ec`, `sign`, and `token label --role user` |
+| `QRSIGN_PIN` | User PIN for `objects`, `cert list`, `cert show`, `cert import`, `keygen rsa/ec/aes`, `sign`, RSA and AES `decrypt`, AES `encrypt` (optional), and `token label --role user` |
 | `QRSIGN_OLD_PIN` | Current PIN for `pin change` (falls back to `QRSIGN_PIN`) |
 | `QRSIGN_NEW_PIN` | New PIN for `pin change`, and fallback for the new user PIN in `init` |
 | `QRSIGN_SO_PIN` | Current SO PIN for `init` (or SO PIN for a blank token), and preferred SO PIN for `token label --role so` |
@@ -856,7 +949,7 @@ The exact object shapes follow the serializable structs in `src/token.rs`:
 | `cert list` | certificate list with `pin_used` and warnings |
 | `cert show` | `{pin_used, certificate}` |
 | `cert import` | certificate import result |
-| `keygen rsa/ec` | key generation result |
+| `keygen rsa/ec/aes` | key generation result |
 | `sign` | signature result including `signature_base64`, `message_sha256`, mechanism, key ID |
 | `encrypt` | encryption result including `ciphertext_base64`, `plaintext_bytes`, `ciphertext_bytes`, mechanism, key ID |
 | `decrypt` | decryption result including `plaintext_base64`, `ciphertext_bytes`, `plaintext_bytes`, mechanism, key ID |
@@ -920,9 +1013,13 @@ including after the vendor module has been loaded, so piping into tools such as
   `CKM_EC_KEY_PAIR_GEN`. The bundled 2026 module supports it on the tested
   HYP2003 token; use `slots` to confirm on other firmware.
 - RSA key generation supports 1024- and 2048-bit keys on this token.
-- `encrypt`/`decrypt` use `CKM_RSA_PKCS` only and are limited to
+- The RSA `encrypt`/`decrypt` path uses `CKM_RSA_PKCS` and is limited to
   `key_bytes - 11` plaintext bytes (117 bytes for RSA-1024, 245 for RSA-2048).
-  They are for small secrets and key wrapping, not file encryption.
+  It is for small secrets and key wrapping, not file encryption, and it does not
+  work on the HYP2003 Linux module (RSA encryption is not implemented there).
+- The AES `encrypt`/`decrypt` path uses `CKM_AES_CBC_PAD` and handles arbitrary
+  lengths. Persistent AES keys are capped at 10 per token, and decryption needs
+  the user PIN on HYP2003.
 - Certificates can be imported as PEM, base64 DER, or raw DER.
 - Without a PIN, certificate listing is public and private-key matching is not
   checked. This is reported explicitly so it is not confused with “no key”.
@@ -986,9 +1083,17 @@ qrsign-cli/
 │   │                auxiliary calls for PIN info and token labels
 │   ├── cert.rs      X.509/PEM/base64/DER helpers (copied from ../qrsign)
 │   └── usb.rs       Linux sysfs Feitian/Hypersecu detection (copied from ../qrsign)
+├── tests/
+│   └── aes_multipart.rs   Ignored hardware test: session-key AES round trip
 └── vendor/
-    └── libcastle_v2.so.1.0.0
+    ├── libcastle_v2.so.1.0.0              Bundled Linux PKCS#11 module
+    ├── HYP2003-Linux-x86_64-FIPS140-3.zip FIPS build (same capability)
+    └── HYP2003csp11IND64.dll              Windows PKCS#11 DLL (not used on Linux)
 ```
+
+The Windows DLL implements RSA encrypt/decrypt, but it needs WinSCard and the
+Windows token driver, so the Linux CLI does not load it. PC/SC on the test host
+did not expose the token's CCID interface either.
 
 ### Dependencies
 
@@ -1039,9 +1144,15 @@ token using the vendor module. Verified operations included:
 - EC unsupported and forced-EC error reporting;
 - private-key import explanation;
 - SHA256-RSA-PKCS signing, with the signature verified by OpenSSL;
-- `encrypt`/`decrypt` round trips with `CKM_RSA_PKCS`, OpenSSL-to-token
-  decryption, base64 and raw file paths, JSON output, oversized-payload
-  rejection, and wrong-length ciphertext rejection;
+- AES `CKM_AES_CBC_PAD` key generation, encrypt/decrypt round trips
+  (multipart `EncryptUpdate`/`Final` and `DecryptUpdate`/`Final`), base64 and raw
+  file paths, JSON output, and wrong-length ciphertext rejection;
+- confirmed the HYP2003 Linux module does not implement RSA encryption
+  (`C_EncryptInit`/`C_DecryptInit` are rejected), so `--mechanism rsa-pkcs` is
+  documented as unsupported there;
+- confirmed a persistent AES key rejects `C_DecryptInit` with
+  `CKR_SESSION_HANDLE_INVALID` until the session is logged in, and that supplying
+  the user PIN makes the same key decrypt successfully;
 - `pin info` with human and JSON output, including the vendor retry counters and
   raw `pin_flags`;
 - `token label` with `--role so`, including a real rename and a restore to the
@@ -1103,10 +1214,19 @@ encrypt at most 245 bytes with PKCS#1 v1.5.
 ```
 
 RSA with PKCS#1 v1.5 cannot encrypt arbitrary-size data. Encrypt a symmetric key
-or a short secret instead, and use that key for the bulk data. `decrypt` also
-rejects ciphertext that is not exactly the key size with
-`invalid_ciphertext_length`, and malformed base64 or ciphertext with
-`invalid_ciphertext`.
+or a short secret instead, and use that key for the bulk data. On the HYP2003
+Linux module RSA encryption is not implemented at all, so even a short payload
+fails; use `--mechanism aes-cbc-pad` there. `decrypt` also rejects ciphertext
+that is not exactly the key size with `invalid_ciphertext_length`, and malformed
+base64 or ciphertext with `invalid_ciphertext`.
+
+### AES decryption reports login_required / CKR_SESSION_HANDLE_INVALID
+
+Decrypting a persistent (`CKA_TOKEN`) AES key on HYP2003 requires the user PIN.
+The vendor module rejects `C_DecryptInit` in a public session and reports
+`CKR_SESSION_HANDLE_INVALID` (`0xb3`), which looks like a bad session handle but
+really means "not logged in". Supply `--pin` or `QRSIGN_PIN`, or let the command
+prompt. Encryption with the same key does not need a login.
 
 ### Device is busy
 

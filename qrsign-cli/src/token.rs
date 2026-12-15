@@ -113,6 +113,7 @@ pub struct ObjectList {
     pub certificates: Vec<CertificateEntry>,
     pub public_keys: Vec<KeySummary>,
     pub private_keys: Vec<KeySummary>,
+    pub secret_keys: Vec<KeySummary>,
     pub warnings: Vec<String>,
 }
 
@@ -144,6 +145,17 @@ pub struct CertificateImportResult {
     pub label: String,
     pub replaced_existing: usize,
     pub certificate: ParsedCertificate,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct AesKeyGenerationResult {
+    pub slot_id: u64,
+    pub id_hex: String,
+    pub label: String,
+    pub key_type: String,
+    pub key_bits: usize,
+    pub mechanism: String,
+    pub key: Option<KeySummary>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -726,6 +738,18 @@ impl TokenService {
                         }
                     };
 
+                let secret_handles =
+                    match session.find_objects(&[Attribute::Class(ObjectClass::SECRET_KEY)]) {
+                        Ok(handles) => handles,
+                        Err(error) => {
+                            warnings.push(format!(
+                                "Secret keys could not be listed: {}",
+                                AppError::describe_cryptoki(&error)
+                            ));
+                            Vec::new()
+                        }
+                    };
+
                 let mut public_keys = Vec::with_capacity(public_handles.len());
                 for handle in public_handles {
                     match key_summary(session, handle, "public_key") {
@@ -766,6 +790,14 @@ impl TokenService {
                         Some((id, key))
                     })
                     .collect();
+
+                let mut secret_keys = Vec::with_capacity(secret_handles.len());
+                for handle in secret_handles {
+                    match secret_key_summary(session, handle) {
+                        Ok(key) => secret_keys.push(key),
+                        Err(error) => warnings.push(error.message),
+                    }
+                }
 
                 let mut certificates = Vec::with_capacity(certificate_handles.len());
                 for handle in certificate_handles {
@@ -840,6 +872,7 @@ impl TokenService {
                     certificates,
                     public_keys,
                     private_keys,
+                    secret_keys,
                     warnings,
                 })
             },
@@ -1099,6 +1132,68 @@ impl TokenService {
                 })
             },
         )
+    }
+
+    pub fn generate_aes_key(
+        &self,
+        slot_id: u64,
+        pin: &str,
+        label: &str,
+        id: Option<&str>,
+        key_bits: usize,
+    ) -> Result<AesKeyGenerationResult, AppError> {
+        validate_login_pin(pin)?;
+        if !matches!(key_bits, 128 | 192 | 256) {
+            return Err(AppError::bad_request(
+                "invalid_key_size",
+                "This token advertises AES-128 and AES-256 key generation.",
+            ));
+        }
+        let label = validate_label(label)?;
+        let id = match id {
+            Some(value) if !value.trim().is_empty() => parse_hex_id(value)?,
+            _ => generate_object_id(&label),
+        };
+        let value_len = Ulong::try_from(key_bits / 8).map_err(|_| {
+            AppError::bad_request("invalid_key_size", "The AES key size is out of range.")
+        })?;
+
+        let _guard = self.lock();
+        let slot = self.slot(slot_id)?;
+        let id_for_result = format_hex_id(&id);
+
+        self.with_session(slot, true, Some(pin), "Generating an AES key", |session| {
+            ensure_object_id_available(session, &id)?;
+
+            let template = [
+                Attribute::Class(ObjectClass::SECRET_KEY),
+                Attribute::KeyType(KeyType::AES),
+                Attribute::Token(true),
+                Attribute::Private(false),
+                Attribute::Sensitive(true),
+                Attribute::Encrypt(true),
+                Attribute::Decrypt(true),
+                Attribute::ValueLen(value_len),
+                Attribute::Id(id.clone()),
+                Attribute::Label(label.as_bytes().to_vec()),
+            ];
+
+            let handle = session
+                .generate_key(&Mechanism::AesKeyGen, &template)
+                .map_err(|error| AppError::from_cryptoki(error, "Generating the token AES key"))?;
+
+            let key = secret_key_summary(session, handle).ok();
+
+            Ok(AesKeyGenerationResult {
+                slot_id,
+                id_hex: id_for_result.clone(),
+                label: label.clone(),
+                key_type: "AES".to_string(),
+                key_bits,
+                mechanism: "CKM_AES_KEY_GEN".to_string(),
+                key,
+            })
+        })
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -1410,6 +1505,166 @@ impl TokenService {
                     slot_id,
                     key_id_hex: id_for_result.clone(),
                     mechanism: mechanism_name.to_ascii_uppercase(),
+                    ciphertext_bytes: ciphertext.len(),
+                    plaintext_base64: STANDARD.encode(&plaintext),
+                    plaintext_bytes: plaintext.len(),
+                })
+            },
+        )
+    }
+
+    /// Encrypt arbitrary-size data on the token with a persistent AES key.
+    ///
+    /// The token only implements AES multipart operations correctly, so this
+    /// uses `C_EncryptInit`/`C_EncryptUpdate`/`C_EncryptFinal`. A random 16-byte
+    /// IV is generated on the token and prepended to the ciphertext, so the
+    /// output is `IV || AES-CBC-PAD(plaintext)`.
+    pub fn encrypt_aes(
+        &self,
+        slot_id: u64,
+        pin: Option<&str>,
+        key_id: &str,
+        plaintext: &[u8],
+    ) -> Result<EncryptResult, AppError> {
+        if plaintext.is_empty() {
+            return Err(AppError::bad_request(
+                "empty_plaintext",
+                "There is no data to encrypt.",
+            ));
+        }
+        let id = parse_hex_id(key_id)?;
+        let _guard = self.lock();
+        let slot = self.slot(slot_id)?;
+        let id_for_result = format_hex_id(&id);
+
+        self.with_session(
+            slot,
+            false,
+            pin,
+            "Encrypting with the token AES key",
+            |session| {
+                let key = find_secret_key(session, &id, "encrypt")?;
+                let iv = session.generate_random_vec(16).map_err(|error| {
+                    AppError::from_cryptoki(error, "Generating the AES initialization vector")
+                })?;
+                let iv: [u8; 16] = iv.try_into().map_err(|_| {
+                    AppError::internal("The token returned an invalid AES initialization vector.")
+                })?;
+
+                let mechanism = Mechanism::AesCbcPad(iv);
+                session.encrypt_init(&mechanism, key).map_err(|error| {
+                    AppError::from_cryptoki(error, "Initializing AES encryption")
+                })?;
+                let mut ciphertext = session
+                    .encrypt_update(plaintext)
+                    .map_err(|error| AppError::from_cryptoki(error, "Encrypting the payload"))?;
+                ciphertext.extend(
+                    session.encrypt_final().map_err(|error| {
+                        AppError::from_cryptoki(error, "Finishing AES encryption")
+                    })?,
+                );
+
+                // Prepend the IV so decryption is self-contained.
+                let mut output = Vec::with_capacity(16 + ciphertext.len());
+                output.extend_from_slice(&iv);
+                output.extend_from_slice(&ciphertext);
+
+                Ok(EncryptResult {
+                    slot_id,
+                    key_id_hex: id_for_result.clone(),
+                    mechanism: "AES-CBC-PAD".to_string(),
+                    plaintext_bytes: plaintext.len(),
+                    ciphertext_base64: STANDARD.encode(&output),
+                    ciphertext_bytes: output.len(),
+                })
+            },
+        )
+    }
+
+    /// Decrypt `IV || AES-CBC-PAD(ciphertext)` with a persistent AES key.
+    pub fn decrypt_aes(
+        &self,
+        slot_id: u64,
+        pin: Option<&str>,
+        key_id: &str,
+        ciphertext: &[u8],
+    ) -> Result<DecryptResult, AppError> {
+        if ciphertext.len() <= 16 || !(ciphertext.len() - 16).is_multiple_of(16) {
+            return Err(AppError::bad_request(
+                "invalid_ciphertext_length",
+                format!(
+                    "The ciphertext is {} bytes, but AES-CBC-PAD data must be an IV (16 bytes) \
+                     followed by one or more 16-byte blocks.",
+                    ciphertext.len()
+                ),
+            )
+            .with_hint(
+                "Pass the raw output of `qrsign-cli encrypt --mechanism aes-cbc-pad`, or its \
+                 base64 form with --ciphertext.",
+            ));
+        }
+        // Persistent (CKA_TOKEN) keys can only be decrypted after a token login.
+        // The vendor module enforces this in C_DecryptInit but reports a missing
+        // login as CKR_SESSION_HANDLE_INVALID, so require the PIN up front and
+        // give a clear error instead.
+        if pin.is_none() {
+            return Err(AppError::new(
+                "login_required",
+                "Decrypting with a token AES key requires a token login.",
+            )
+            .with_hint(
+                "Supply the user PIN with --pin, set QRSIGN_PIN, or let the command prompt for it.",
+            ));
+        }
+        let id = parse_hex_id(key_id)?;
+        let iv: [u8; 16] = ciphertext[..16].try_into().map_err(|_| {
+            AppError::bad_request("invalid_ciphertext_length", "The AES IV must be 16 bytes.")
+        })?;
+        let body = &ciphertext[16..];
+
+        let _guard = self.lock();
+        let slot = self.slot(slot_id)?;
+        let id_for_result = format_hex_id(&id);
+
+        self.with_session(
+            slot,
+            false,
+            pin,
+            "Decrypting with the token AES key",
+            |session| {
+                let key = find_secret_key(session, &id, "decrypt")?;
+                let mechanism = Mechanism::AesCbcPad(iv);
+                session.decrypt_init(&mechanism, key).map_err(|error| {
+                    // The HYP2003 module returns CKR_SESSION_HANDLE_INVALID when
+                    // a token key is used without login, even on an open session.
+                    if matches!(
+                        error,
+                        CryptokiError::Pkcs11(RvError::SessionHandleInvalid, _)
+                    ) {
+                        AppError::new(
+                            "login_required",
+                            "Decrypting with a token AES key requires a token login.",
+                        )
+                        .with_hint(
+                            "Supply the user PIN with --pin, set QRSIGN_PIN, or let the command prompt for it.",
+                        )
+                    } else {
+                        AppError::from_cryptoki(error, "Initializing AES decryption")
+                    }
+                })?;
+                let mut plaintext = session
+                    .decrypt_update(body)
+                    .map_err(|error| AppError::from_cryptoki(error, "Decrypting the ciphertext"))?;
+                plaintext.extend(
+                    session.decrypt_final().map_err(|error| {
+                        AppError::from_cryptoki(error, "Finishing AES decryption")
+                    })?,
+                );
+
+                Ok(DecryptResult {
+                    slot_id,
+                    key_id_hex: id_for_result.clone(),
+                    mechanism: "AES-CBC-PAD".to_string(),
                     ciphertext_bytes: ciphertext.len(),
                     plaintext_base64: STANDARD.encode(&plaintext),
                     plaintext_bytes: plaintext.len(),
@@ -1982,6 +2237,104 @@ fn key_summary(
         access,
         ec_params_der_hex: ec_params,
     })
+}
+
+fn secret_key_summary(
+    session: &Session,
+    handle: cryptoki::object::ObjectHandle,
+) -> Result<KeySummary, AppError> {
+    let attributes = session
+        .get_attributes(
+            handle,
+            &[
+                AttributeType::Id,
+                AttributeType::Label,
+                AttributeType::KeyType,
+                AttributeType::ValueLen,
+                AttributeType::Encrypt,
+                AttributeType::Decrypt,
+                AttributeType::Sensitive,
+                AttributeType::Private,
+            ],
+        )
+        .map_err(|error| AppError::from_cryptoki(error, "Reading secret key attributes"))?;
+
+    let mut id = None;
+    let mut label = None;
+    let mut key_type = None;
+    let mut key_bits = None;
+    let mut usage = Vec::new();
+    let mut access = Vec::new();
+
+    for attribute in attributes {
+        match attribute {
+            Attribute::Id(bytes) => id = Some(bytes),
+            Attribute::Label(bytes) => label = Some(String::from_utf8_lossy(&bytes).to_string()),
+            Attribute::KeyType(kind) => key_type = Some(kind.to_string()),
+            Attribute::ValueLen(len) => key_bits = Some(*len as usize * 8),
+            Attribute::Encrypt(true) => usage.push("encrypt".to_string()),
+            Attribute::Decrypt(true) => usage.push("decrypt".to_string()),
+            Attribute::Sensitive(true) => access.push("sensitive".to_string()),
+            Attribute::Private(true) => access.push("private".to_string()),
+            _ => {}
+        }
+    }
+
+    Ok(KeySummary {
+        class: "CKO_SECRET_KEY".to_string(),
+        id_hex: id.as_ref().map(|bytes| format_hex_id(bytes)),
+        label,
+        key_type,
+        key_bits,
+        usage,
+        access,
+        ec_params_der_hex: None,
+    })
+}
+
+fn find_secret_key(session: &Session, id: &[u8], usage: &str) -> Result<ObjectHandle, AppError> {
+    let handles = session
+        .find_objects(&[
+            Attribute::Class(ObjectClass::SECRET_KEY),
+            Attribute::Id(id.to_vec()),
+        ])
+        .map_err(|error| AppError::from_cryptoki(error, "Finding the AES key"))?;
+    let handle = handles.first().copied().ok_or_else(|| {
+        AppError::not_found(
+            "key_not_found",
+            "No secret key with that CKA_ID exists on the token.",
+        )
+        .with_hint(
+            "Run `qrsign-cli keygen aes` to create one, or `qrsign-cli objects` to list existing keys.",
+        )
+    })?;
+
+    let supported = session
+        .get_attributes(handle, &[AttributeType::Encrypt, AttributeType::Decrypt])
+        .map(|attributes| {
+            attributes.iter().any(|attribute| {
+                matches!(
+                    (usage, attribute),
+                    ("encrypt", Attribute::Encrypt(true)) | ("decrypt", Attribute::Decrypt(true))
+                )
+            })
+        })
+        .unwrap_or(true);
+    if !supported {
+        return Err(AppError::bad_request(
+            "key_usage_unsupported",
+            format!(
+                "The secret key with CKA_ID {} cannot be used for {usage}.",
+                format_hex_id(id)
+            ),
+        )
+        .with_hint(
+            "Generate a dedicated AES key with `qrsign-cli keygen aes`; existing keys may be \
+             restricted to a different operation.",
+        ));
+    }
+
+    Ok(handle)
 }
 
 fn ensure_object_id_available(session: &Session, id: &[u8]) -> Result<(), AppError> {
