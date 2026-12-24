@@ -1,0 +1,878 @@
+# Plantoutilise2mb — HYP2003 2 MB virtual CD-ROM update investigation
+
+## Objective
+
+Reverse engineer the HYP2003 / Feitian ePass2003Auto-family 2 MB read-only
+virtual CD-ROM update mechanism, then (only after understanding verification
+and rollback behavior) write custom ISO/data to the token's onboard flash
+without breaking or interfering with its smart-card / PKCS#11 / PKI
+functionality.
+
+Working directory and durable evidence root:
+`/home/user/playground/pkitowebauthn/pkidevelopment`
+
+## Safety constraints and rules followed
+
+- Preserve the token's smart-card / PKCS#11 / PKI features.
+- No flash write, erase, format, or update packet has been issued to the
+  attached token.
+- No root/sudo command has been run.
+- No OpenCode configuration or REA configuration files have been modified.
+- Direct USB access has only been used for standard SCSI read/probe commands
+  and rejected vendor-command probes (`0xFE` data-in, one `0xFE` data-out
+  probe with the real `.sig`, and `0xFF` data-out probe with `WRST`).
+- Any privileged command or durable config write must be explicitly approved
+  first.
+- All reverse-engineering artifacts needed after shutdown are preserved under
+  `./oemfiles/`; no document references rely on transient system directories.
+
+## Hardware and current host state
+
+Attached token currently enumerates as:
+
+- `lsusb`: `2ccf:080a Hypersecu USB TOKEN`
+- `bcdDevice 13.02`, USB 1.10, 12 Mbps, bus-powered 50 mA
+- Manufacturer string: `HYPERSECU`
+- Product string: `USB TOKEN`
+
+Interfaces:
+
+- Interface 0: class `8` Mass Storage, subclass `6` SCSI,
+  protocol `80` Bulk-Only
+  - Bulk OUT: `0x03`, max packet 64
+  - Bulk IN: `0x84`, max packet 64
+- Interface 1: class `11` Chip/SmartCard, CCID 1.10, T=1
+  - Endpoints: `0x01` OUT, `0x82` IN, `0x85` interrupt IN
+  - Supports short and extended APDU, max CCID message 2096 bytes
+
+`/dev/sr0` and standard SCSI state:
+
+- Read-only 2 MB virtual CD-ROM.
+- `blkid`: `TYPE="iso9660"`, label `HyperPKI_260911`,
+  UUID `2026-09-11-14-52-26-00`.
+- `/sys/block/sr0/size` = `4160` 512-byte sectors = 2,129,920 bytes.
+- Direct Bulk-Only `READ CAPACITY(10)` returned last LBA `0x40f` (1039),
+  logical block size `0x800` (2048), i.e. 1040 logical blocks total.
+- Standard `INQUIRY` (`12 00 00 00 24 00`) with 36-byte data-in succeeded
+  over direct Bulk-Only:
+  - Returned bytes start:
+    `05 80 02 02 1f 00 00 00 48 53 20 55 53 42 20 20 44 65 76 69 63 65 ...`
+  - PDT 5 (CD/DVD), RMB=1.
+  - Vendor field: `HS USB  ` (with spaces), product field: `Device`,
+    revision blank.
+- Standard `TEST UNIT READY`, `READ CAPACITY(10)`, and `MODE SENSE(10)` also
+  succeeded over direct libusb Bulk-Only.
+- `/dev/sr0` contents (the mounted virtual ISO) are byte-identical to
+  `oemfiles/HyperPKI_260911/HyperPKI_260911.iso`:
+  - `hyp2003-image.bin` in the repo root is also byte-identical.
+- Kernel behavior during direct USB access:
+  - `/dev/sr0` and `sg_raw` vendor commands require root and fail with
+    `EPERM` for this user because vendor opcodes are filtered by the kernel
+    SCSI layer.
+  - `ioctl(CDROM_SEND_PACKET)` also returned `EPERM`.
+  - Direct libusb access to the USB device node works as the normal user.
+    The tool detaches `usb-storage` from interface 0, claims interface 0,
+    performs Bulk-Only transfers, releases the interface, and reattaches
+    `usb-storage`.
+  - `/dev/sr0` temporarily disappears after detaching interface 0 and
+    reappears shortly after reattaching (sometimes >1 second; wait/retry).
+  - The physical USB bus/device number can change after re-enumeration; always
+    discover the token by `2ccf:080a` rather than a fixed device path.
+
+Important device-generation discrepancy:
+
+- Existing notes in `oemfiles/hyp2003/README.md` describe a `096e:080a`
+  Feitian ePass2003Auto token. The currently attached device is
+  `2ccf:080a` Hypersecu `USB TOKEN`, likely the FIPS 140-3 generation.
+- Do not assume firmware equivalence between `096e:080a` and `2ccf:080a`.
+- Existing lower-level notes in `oemfiles/hyp2003/` mention a separate
+  CCID/smart-card path and a vendor recovery script (`recover-lowlevel.py`);
+  they do not establish that the mass-storage vendor update protocol works
+  on the current token.
+- No PC/SC daemon or OpenSC write operation was used. The vendor Linux
+  PKCS#11 library uses libusb directly; avoid concurrent `pcscd`/OpenSC
+  access to the same token.
+
+## Artifact inventory and hashes
+
+### Supplied HYP2003 updater package
+
+- Repo root: `Middleware-Updater-for-HYP2003-Tokens.zip`
+  - SHA-256:
+    `4d7a1b4496c07fd139c6a21cda05f01729fc75b9028827fa354d33bcf0df2d34`
+- `oemfiles/Middleware-Updater-for-HYP2003-Tokens/ScsiWriteIso.exe`
+  - 65,320 bytes; PE32 x86 GUI.
+  - SHA-256:
+    `accd8eebecbeca8719e120b2cdfd6a1aea881b56ac162a9a3578a84ab32dbd25`
+- `oemfiles/Middleware-Updater-for-HYP2003-Tokens/HyperPKI_251219.iso`
+  - 1,796,096 bytes = 877 × 2048-byte blocks exactly.
+  - SHA-256:
+    `2a16fba0ebb49de951b9ee1ebeba63ba8f8d75fe1c99b7d7ca16df59acf1b727`
+- `oemfiles/Middleware-Updater-for-HYP2003-Tokens/HyperPKI_251219.sig`
+  - 128 bytes (0x80 bytes).
+  - SHA-256:
+    `4ace6f7fd7e36b16fef9ed31899523fd0c44ec1251b77036980862f9d6ffe6ce`
+- `oemfiles/Middleware-Updater-for-HYP2003-Tokens/1. Instruction for use ISO Middleware.txt`
+  - Instructs user to run `ScsiWriteIso.exe`, select `HyperPKI_251219.iso`,
+    and click Update.
+  - Says: "The In-built drivers in your ePass2003Auto got updated to latest
+    version."
+
+### Current token ISO and current vendor installer
+
+- `oemfiles/HyperPKI_260911/HyperPKI_260911.iso`
+  - 2,129,920 bytes = 1040 × 2048-byte blocks exactly.
+  - SHA-256:
+    `26e4dc188fcfae230f483f146ccb6be0e1e4ae52776529af0b2129728fca22f0`
+  - Contains `autorun.exe`, `autorun.inf`, `HyperPKI_HYP2003_Setup.exe`,
+    `README.md` (note says folder was downloaded from a Hypersecu HYP2003).
+  - `autorun.inf`: `RuntimePackage=HyperPKI_HYP2003_Setup.exe`,
+    `RegPath=Hypersecu\HyperPKI`, `Product=HyperPKI_HYP2003`,
+    `Version=110260911`, `OEMID=00860000`.
+- `oemfiles/HyperPKI_260911/HyperPKI_HYP2003_Setup.exe`
+  - 2,036,800 bytes; NSIS self-extracting installer.
+  - SHA-256:
+    `571b2caf17047776d7595d10a4580a936eb8d3d3d76a5e8ae0067f051bb4c7b6`
+
+### Older comparison package
+
+- `oemfiles/HyperPKI_210113/HyperPKI_ePass2003_Setup.exe`
+  - 1,703,280 bytes; NSIS self-extracting installer.
+  - SHA-256:
+    `b4201e92110a6b21d9e08795ee9b68c50414328da052ff6dfd22751e8f3d550b`
+  - Folder README says downloaded from a Feitian ePass2003auto.
+- `oemfiles/epass2003auto-iso-updater-160803/Update Middlware.exe`
+  - Note vendor spelling "Middlware".
+  - PE32 x86 GUI, 59,712 bytes, signed by Feitian Technologies Co., Ltd.
+  - SHA-256:
+    `38300e96bfb8c1d86b98fdffad448f52435fa0ac1a513d5492272d7e5e832849`
+- `oemfiles/epass2003auto-iso-updater-160803/es2003_160803.iso`
+  - 2,111,488 bytes.
+  - SHA-256:
+    `aebe7166244b9b6f43d1b7fd38394fb0272817915e324312e183ef53c815ca21`
+- `oemfiles/epass2003auto-iso-updater-160803/es2003_160803.sig`
+  - 128 bytes.
+  - SHA-256:
+    `3a880b4b5cc43e17186eb48f22533790387f2465ca4a3a13358934bc49148296`
+- `oemfiles/epass2003auto-iso-updater-160803/Middleware-Updater-for-ePass2003Auto-Tokens.zip`
+
+### Vendor middleware and packages already in repo
+
+- `oemfiles/HYP2003-Linux-x86_64/` (readme only in this directory)
+- `oemfiles/hyp2003/libcastle_v2.so.1.0.0`
+  - Older Linux PKCS#11 library, 1,949,009 bytes.
+- `oemfiles/hyp2003/recover-lowlevel.py`, `oemfiles/hyp2003/README.md`
+- `jsonsigner/vendor/libcastle_v2.so.1.0.0` (larger/newer 2,766,046 bytes)
+- `qrsign-cli/vendor/HYP2003-Linux-x86_64-FIPS140-3.zip`
+  - Contains newer 2026 Linux package:
+    `HYP2003-Linux-x86_64-FIPS140-3/redist/libcastle_v2.so.1.0.0`
+    (2,766,046 bytes) and `redist/HyperPKIMgr` (5,310,256 bytes).
+- `jsonsigner/vendor/windows/HYP2003csp11IND64.dll`
+- `oemfiles/emBridge-v3.3.0.6.deb` (application package, not a token updater)
+
+### Extracted installers preserved in repo
+
+Extracted with a standalone 7-Zip binary (NSIS installer payloads); all
+extracted files are now under repo paths:
+
+- `oemfiles/extracted/HyperPKI_260911_Setup/`
+  - `HyperPKITokenManager_HYP2003.exe` (958,824 bytes; SHA-256
+    `b81519f4a7824af33c88957b00b994af08a24becc4d35e531915decf50fb3e1c`)
+  - `HyperPKICertD_HYP2003.exe`
+  - `$_2_/HYP2003csp11IND64.dll` (1,465,192 bytes; SHA-256
+    `2b31d7a68a20d4ea2ef44d10052aaa5e672d4c72a0bd9869c81adfa1c91ae7c8`)
+  - `$_2_/HYP2003csp11IND.dll`, `HYP2003csp11IND_s.dll`,
+    `HYP2003csp11IND.inf`, `.cat`, `.sig` (256-byte signatures,
+    `HYP2003csp11IND.sig` SHA-256
+    `c44294e100182c0926cecad5816995f016382dcb88571ce706bdd36df96d13c0`)
+  - `$_2_/eps2003csp1164.dll`
+  - `$_2_/fts...` CSP installer DLLs (`ftCoCspInst_HYP2003IND_x64.dll`,
+    `ftCoCspInst_HYP2003IND_x86.dll`, etc.)
+  - `CCID/SetupTool.dll` (49,152 bytes; SHA-256
+    `cf1ff0dae5ac79dfb7cba63443670a29c1af387ad7b0d780d5a763964bb67a9d`)
+  - `CCID/usbccid.sys`, `usbccid.inf`, `usbccid.CAT`
+  - `SetupTool.dll`, `FtUiKit_u.dll`, language files, NSIS plugin files.
+- `oemfiles/extracted/HyperPKI_ePass2003_Setup/`
+  - `Diagnostic_Tool.exe` (277,376 bytes; SHA-256
+    `0b03df58376b46df29813dd402fa2749ef485f885206195d94190cee2bd1e703`)
+  - `HyperPKITokenManager_ePass2003.exe`
+  - `HyperPKICertD_ePass2003.exe`
+  - `$_2_/eps2003csp11v2.dll`, `eps2003csp11v264.dll`,
+    `eps2003csp1164.dll`, `eps2003csp11v2.inf`, `.cat`, `.sig`
+  - `CCID/SetupTool.dll`, `CCID/usbccid.sys`, `usbccid.inf`, `.CAT`
+  - language files and NSIS plugin files.
+
+### Reverse-engineering artifacts preserved in repo
+
+- `oemfiles/analysis/scsiwriteiso_rea/`
+  - `scsiwriteiso.dis` — full disassembly of `ScsiWriteIso.exe`.
+  - `decomp_hyp/functions/` — 288 decompiled function files (Ghidra 12.2
+    via REA).
+  - `decomp_hyp/decompile-index.json`, `decomp_hyp/decompile-journal.jsonl`.
+  - `decomp_hyp-manifest.json`, `rea-hyp-analyze.json`.
+  - `hyp_key.txt` — extracted key functions concatenated.
+  - `newstr.txt`, `newstr.s`, `oldstr.txt`, `oldstr.s` — string comparison
+    outputs between new and old updater binaries.
+- `oemfiles/analysis/old_updater_rea/`
+  - `updater.dis` — full disassembly of old `Update Middlware.exe`.
+  - `helpers.dis` — helper function disassembly.
+  - `decomp2/functions/` — 288 decompiled function files.
+  - `decomp2/decompile-index.json`, `decomp2/decompile-journal.jsonl`.
+  - `decomp-all-manifest.json`, `rea-analyze-720.json`, `procs.json`,
+    `rawstrings.json`.
+- `oemfiles/analysis/usbscsi/`
+  - `usbscsi.c` — direct libusb Bulk-Only probe tool source.
+  - `usbscsi` — compiled helper binary (x86-64 Linux).
+  - `cdprobe.c` — small earlier CD/SCSI probe source.
+
+REA metadata copied from transient output locations has been rewritten to
+point at the durable paths above; the original binaries remain unchanged.
+
+## REA / Ghidra analysis of old updater
+
+Tooling used:
+
+- REA CLI: `npx -y rea-agents@7.2.0`
+- Provider: Ghidra 12.2.
+- Analysis manifest: `oemfiles/analysis/old_updater_rea/rea-analyze-720.json`
+- Procedure list: `oemfiles/analysis/old_updater_rea/procs.json`
+  (453 procedures)
+- Raw strings: `oemfiles/analysis/old_updater_rea/rawstrings.json`
+- Decompiled functions:
+  `oemfiles/analysis/old_updater_rea/decomp2/functions/` (288 files)
+- Full disassembly:
+  `oemfiles/analysis/old_updater_rea/updater.dis`
+- Helper disassembly:
+  `oemfiles/analysis/old_updater_rea/helpers.dis`
+- No recognized hash/RSA/signature-verification logic or relevant crypto
+  imports were found in the updater. `sha`/`verify` string hits were mainly
+  embedded Authenticode certificate strings, not updater verification code.
+
+### Product identity finding (old updater)
+
+The old updater is not clearly HYP2003-specific:
+
+- Embedded UI/product strings identify it as:
+  - `ePass3003Auto ISO Update Tool`
+  - `ePass3003Auto CDROM UPDATE V1.0`
+  - `ePass3003Auto ISO`
+  - `Manufacture: http://www.EnterSafe.com`
+  - `www.EnterSafe.com`
+- Despite the local folder name `epass2003auto-iso-updater-160803`, the
+  executable's text consistently references ePass3003Auto, not
+  ePass2003/HYP2003.
+- It is signed by Feitian Technologies Co., Ltd.
+
+### Key old-updater functions
+
+- `FUN_00401b20` — enumerate/probe device candidates and create updater
+  context.
+- `FUN_004020f0` / `FUN_00402160` — device probe:
+  `SetupDiGetClassDevsA(..., flags=0x12)` →
+  `SetupDiEnumDeviceInterfaces` / `SetupDiGetDeviceInterfaceDetailA` →
+  `CreateFileA(path, 0xc0000000, 3, NULL, 3, 0, NULL)`.
+  `FUN_00402160` calls `DeviceIoControl(handle, 0x2d1400, ...)` with a
+  12-byte input buffer and 0x28-byte output buffer. The probe logic requires
+  a returned 32-bit field to equal 7 to mark the interface as acceptable.
+- `FUN_004022a0` — vendor initialization exchange using `"WRST"`.
+- `FUN_004024d0` — raw SCSI `IOCTL_SCSI_PASS_THROUGH` transport over
+  Windows `0x4d004` and the `0xFF EPASS S...U` vendor tunnel.
+- `FUN_00405530` — write `.sig` using vendor opcode `0xFE`, subcommand 0.
+- `FUN_00405780` — write and read-back/verify ISO blocks using vendor opcode
+  `0xFE`, subcommand 1.
+- `FUN_004059c0` — finalize/end update using vendor opcode `0xFE`,
+  subcommand 2.
+- `FUN_00402b20`, `FUN_00404560`, `FUN_004048b0`, `FUN_00402f00` — small
+  vector/buffer helpers.
+
+## Analysis of supplied HYP2003 updater (`ScsiWriteIso.exe`)
+
+Tooling and artifacts:
+
+- REA CLI/Ghidra 12.2 analysis output in
+  `oemfiles/analysis/scsiwriteiso_rea/`.
+- 288 decompiled function files; disassembly in
+  `oemfiles/analysis/scsiwriteiso_rea/scsiwriteiso.dis`.
+
+Identity/signature:
+
+- The binary is signed by Hypersecu Information Systems Inc. (Authenticode
+  certificate subject string present in the executable; Sectigo timestamping
+  chain also present).
+- Its embedded application/product strings still contain old family names:
+  - `ePass3003Auto ISO`
+  - `ePass3003Auto CDROM UPDATE V1.0`
+  - `ePass3003Auto Update ISO Tool`
+  - `ePass2003Auto ISO`
+  - `ePass2003Auto ISO Update Tool`
+  - `ScsiWriteIso.EXE`, `Copyright (C) 2013`
+  - `About CDROM UPDATE`
+  - `Write iso successfully.`
+  - `Write iso failed.`
+  - `Write ISO Err!`
+  - `Write ISO end Err!`
+  - `Write ISO sig Err!`
+  - `Device Connect Err!`
+  - `Write sig Err! ErrCode = 0x%04x`
+  - `Write ISO & Verify error!`
+  - `ISO write end ok!`
+  - `Cannot find .sig file! Please place the .sig file to the same folder of .iso file and use the same filename.`
+  - `Cannot find .iso file`
+  - `Update success`
+- It is essentially a recompiled/rebranded version of the same updater
+  architecture: new function addresses are shifted slightly from the old
+  binary (e.g. `FUN_00405520` vs old `FUN_00405530`; `FUN_00405770` vs old
+  `FUN_00405780`; `FUN_004059b0` vs old `FUN_004059c0`), but the protocol and
+  SCSI CDB formats are the same.
+
+Key new-updater functions:
+
+- `FUN_00401b20` — SetupDi enumeration/probing loop (up to 0x80 interfaces),
+  `CreateFileA` with `GENERIC_READ|GENERIC_WRITE=0xc0000000`, share `3`,
+  `OPEN_EXISTING=3`, geometry probe via `FUN_004020f0`, then `WRST` via
+  `FUN_004022a0`.
+- `FUN_004020f0` / `FUN_00402160` — `IOCTL 0x2d1400` probe (12-byte input,
+  0x28-byte output).
+- `FUN_004022a0` — builds 4-byte `"WRST"` payload (`57 52 53 54`) and calls
+  the `0xFF` vendor tunnel.
+- `FUN_004024d0` — `0xFF EPASS S...U` vendor tunnel: separate data-out and
+  data-in SCSI pass-through commands, retries, and recursive handling of
+  `0x61` (`'a'`) two-byte responses.
+- `FUN_00404dc0` — update worker: reads ISO and `.sig` files; invokes
+  subcommand 0 (`FUN_00405520`), loops chunks through subcommand 1
+  (`FUN_00405770`), then invokes subcommand 2 (`FUN_004059b0`).
+- `FUN_00405520` — `.sig` write (`0xFE` subcommand 0).
+- `FUN_00405770` — ISO block write + read-back verify (`0xFE` subcommand 1).
+- `FUN_004059b0` — finalization (`0xFE` subcommand 2).
+- `FUN_00402b20`, `FUN_00404580`, `FUN_004048d0`, `FUN_00402af0`,
+  `FUN_00403270`, etc. — buffer/vector helpers.
+
+## Exact SCSI transport and vendor protocol
+
+### Windows SCSI pass-through structure used by both updaters
+
+Both updaters call:
+
+```text
+DeviceIoControl(handle, 0x4d004 /* IOCTL_SCSI_PASS_THROUGH */, ...)
+```
+
+They build an inline `SCSI_PASS_THROUGH` structure (32-bit build) with:
+
+```text
+offset  size  field
+0x00    2     Length              = 0x2c
+0x02    1     ScsiStatus          = 0
+0x03    1     PathId              = 0
+0x04    1     TargetId            = 1
+0x05    1     Lun                 = 0
+0x06    1     CdbLength           = 10
+0x07    1     SenseInfoLength     = 0x18
+0x08    1     DataIn              = 0 for data-out, 1 for data-in
+0x0c    4     DataTransferLength  = payload/response length
+0x10    4     TimeOut             = seconds (2 or 100)
+0x14    4     DataBufferOffset    = 0x50
+0x18    4     SenseInfoOffset     = 0x30
+0x1c    10    Cdb                 = 10-byte vendor CDB
+```
+
+The data buffer therefore starts at structure offset `0x50`; the 24-byte
+sense buffer starts at offset `0x30`. `DeviceIoControl` total input/output
+buffer size is normally `0x50 + data_length`, e.g. `0xd0` for a 0x80-byte
+signature write, `0x850` for an 0x800-byte data-in. For the `0xFF` data-in
+path the transfer length is `0x1040` and total buffer is `0x1090`.
+The `0xFF` structure is zeroed to `0x1094` bytes before each attempt.
+
+Both directions are issued as separate SCSI commands (separate
+`DeviceIoControl` calls), even when the updater logically performs one
+write-then-read/verify operation. The response status is placed in the first
+two bytes of the data-in buffer for vendor commands that return an APDU-style
+status (`90 00` means success).
+
+Retry behavior:
+
+- `0xFF` data-out phase: up to 5 attempts total (counter 0..4), with
+  `Sleep(200)` ms between failures; after 5 failures returns `GetLastError()`.
+- `0xFF` data-in phase: up to 20 attempts total (counter 0..19), with
+  `Sleep(1)` ms between failures. On exhaustion it formats
+  `apdu ret err 0x%08x` and shows a MessageBox titled `InitLib_SCSI`.
+- The `0xFE` subcommand functions return internal codes `0x0a` on data path
+  failure and `0x0b` on readback path failure; caller maps these to user
+  messages.
+
+### `0xFF` vendor tunnel / `"WRST"` exchange
+
+CDB shape (10 bytes):
+
+```text
+FF 45 50 41 53 53 00 00 00 55
+```
+
+Byte view:
+
+```text
+CDB[0]   = 0xFF            vendor opcode
+CDB[1..4]= 45 50 41 53     "EPAS"
+CDB[5]   = 0x53            'S'
+CDB[6..8]= 00 00 00
+CDB[9]   = 0x55            'U'
+```
+
+Sequence implemented by `FUN_004022a0` → `FUN_004024d0`:
+
+1. Data-out phase (if payload length nonzero):
+   - `DataIn = 0`
+   - `DataTransferLength = payload_length` (4 for `WRST`)
+   - `TimeOut = 2` seconds
+   - payload bytes at data buffer.
+   - For `WRST`, payload is exactly `57 52 53 54` (4 bytes);
+     the C string's NUL terminator is not included in the transfer.
+2. Data-in phase (always performed after the optional data-out in the same
+   call):
+   - `DataIn = 1`
+   - `DataTransferLength = 0x1040` (4160 bytes)
+   - `TimeOut = 100` seconds
+   - retries up to 20 times.
+3. Response parsing:
+   - If returned transfer length is exactly 2 and the first returned byte is
+     `0x61` (`'a'`), the updater constructs a 5-byte request:
+     ```text
+     00 C0 00 00 <Le>
+     ```
+     where `Le` is the second returned byte, or `0x80` if that byte is zero.
+     It recursively invokes the same `0xFF` tunnel with this 5-byte payload
+     (data-out then data-in). This resembles an ISO 7816 GET RESPONSE APDU
+     `00 C0 00 00 Le` carried inside the vendor CDB.
+   - Other responses are returned as-is with length in the output parameter.
+
+The purpose of `WRST` is not yet established. It may be initialization,
+reset, session handshake, or a command-tunnel enable sequence from the older
+updater family. The current `2ccf:080a` token rejects both the data-out
+`WRST` command and the `0xFE` commands with ASC `0x20` (see hardware probe
+results below).
+
+### `0xFE EPAS` vendor update command
+
+General CDB shape:
+
+```text
+FE 45 50 41 53 <subcommand> <argument bytes...>
+```
+
+Byte view:
+
+```text
+CDB[0]    = 0xFE
+CDB[1..4] = 45 50 41 53   "EPAS"
+CDB[5]    = subcommand (0, 1, or 2)
+CDB[6..9] = subcommand-specific argument bytes (zero when unused)
+```
+
+#### Subcommand 0 — write 128-byte `.sig`
+
+CDB for both phases:
+
+```text
+FE 45 50 41 53 00 00 00 00 00
+```
+
+Phase A (write signature):
+
+- `DataIn = 0`
+- `DataTransferLength = 0x80` (128 bytes)
+- `TimeOut = 100` seconds
+- Sends full 128-byte `.sig` file contents.
+- `DeviceIoControl` buffer size `0xd0` (= `0x50 + 0x80`).
+
+Phase B (command status/response):
+
+- Same CDB.
+- `DataIn = 1`
+- `DataTransferLength = 0x800` (2048 bytes)
+- `TimeOut = 100` seconds
+- `DeviceIoControl` buffer size `0x850` (= `0x50 + 0x800`).
+- Success requires returned transfer length exactly `2` and first two bytes
+  exactly `90 00`.
+- If response is not `90 00`, error text is formatted as
+  `Write sig Err! ErrCode = 0x%04x` using the two response bytes; caller-side
+  failure messages include `Write ISO sig Err!` and `Write ISO Err!`.
+
+#### Subcommand 1 — write one ISO block and read it back for verify
+
+CDB (index is 32-bit big-endian starting at `0`):
+
+```text
+FE 45 50 41 53 01 <index_byte3> <index_byte2> <index_byte1> <index_byte0>
+```
+
+where `CDB[6] = (index >> 24) & 0xff`,
+`CDB[7] = (index >> 16) & 0xff`,
+`CDB[8] = (index >> 8) & 0xff`,
+`CDB[9] = index & 0xff`.
+
+Phase A (write chunk):
+
+- `DataIn = 0`
+- `DataTransferLength = chunk_length` where `chunk_length` is normally
+  `0x800` (2048), or the remaining bytes for the final partial chunk.
+- `TimeOut = 100` seconds
+- `DeviceIoControl` buffer size `0x50 + chunk_length`.
+- Sends chunk bytes at data buffer offset `0x50` (the internal temporary
+  buffer is 0x800 bytes and is filled from the ISO buffer).
+- For the supplied ISO `HyperPKI_251219.iso` and current ISO
+  `HyperPKI_260911.iso`, sizes are exact multiples of 0x800, so every chunk
+  is full 0x800 bytes.
+
+Phase B (read back/verify):
+
+- Same CDB, including same block index.
+- `DataIn = 1`
+- `DataTransferLength = chunk_length`
+- `TimeOut = 100` seconds
+- `DeviceIoControl` buffer size `0x50 + chunk_length`.
+- Compares returned bytes with the original chunk:
+  - if returned length is `0x800`, compares 0x800 bytes;
+  - otherwise compares `chunk_length` bytes.
+- Mismatch returns code `1` and outputs debug string
+  `Write ISO & Verify error!`.
+- Failures in phase A/B return `0x0a`/`0x0b`; caller messages include
+  `Write ISO Err!` and `Write iso failed.`.
+
+Block iteration in `FUN_00404dc0`:
+
+- The worker reads the selected ISO file into memory and computes the chunk
+  count; progress text starts with `Updating...`.
+- Block index `ebp` starts at `0` and increments by 1 for each 0x800-byte
+  chunk (32-bit index in CDB).
+- Chunk size is `min(remaining_bytes, 0x800)`.
+- Entire ISO is processed before finalization.
+- For `HyperPKI_251219.iso`: 877 chunks, indexes `0..876`.
+- For current 2,129,920-byte ISO: 1040 chunks, indexes `0..1039`.
+
+#### Subcommand 2 — finalize/end update
+
+CDB:
+
+```text
+FE 45 50 41 53 02 00 00 00 00
+```
+
+Note `CDB[6..9]` are all zero. The caller passes the total chunk count/progress
+argument to the finalization function, but the finalization function does not
+put it into the CDB payload.
+
+Phase A (trigger/no-data command):
+
+- `DataIn = 0`
+- `DataTransferLength = 0`
+- `TimeOut = 100` seconds
+- `DeviceIoControl` buffer/input length `0x50` (header + sense area; no data).
+- No meaningful data payload is sent.
+
+Phase B (status response):
+
+- Same CDB.
+- `DataIn = 1`
+- `DataTransferLength = 0x800` (2048 bytes)
+- `TimeOut = 100` seconds
+- `DeviceIoControl` buffer size `0x850`.
+- Success requires returned transfer length exactly `2` and first two bytes
+  exactly `90 00`.
+- On success outputs debug string `ISO write end ok!`.
+- On failure returns error codes and caller messages include
+  `Write ISO end Err!` and `Write iso failed.` / `Write iso successfully.`
+
+### End-to-end updater sequence
+
+1. Enumerate mass-storage device interfaces and open candidate with
+   `CreateFileA(..., GENERIC_READ|GENERIC_WRITE, share=3, OPEN_EXISTING)`.
+2. Geometry/device probe via `IOCTL 0x2d1400` (accepts when probe field is 7).
+3. Send `0xFF` vendor tunnel with 4-byte `WRST` payload and read response
+   (up to 0x1040 bytes; handles leading `'a'` response with recursive
+   `00 C0 00 00 Le`).
+4. Load matching `.iso` and `.sig` files from UI selection (same basename).
+5. `0xFE` subcommand 0: write 128-byte `.sig`, then read 0x800-byte response;
+   require `90 00`.
+6. For each block index 0, 1, 2, ...:
+   `0xFE` subcommand 1: write chunk (up to 0x800 bytes), then issue same
+   command data-in and compare read-back bytes with source chunk.
+7. `0xFE` subcommand 2: send no-data finalization command, then read
+   0x800-byte response; require `90 00`.
+8. UI reports success/failure; no hashing or signature verification code is
+   present in the updater itself.
+
+## Direct USB Bulk-Only probe results
+
+### Tool and safe usage
+
+Source and binary preserved in repo:
+
+- Source: `oemfiles/analysis/usbscsi/usbscsi.c`
+- Binary: `oemfiles/analysis/usbscsi/usbscsi`
+
+Capabilities:
+
+- Hard-codes current VID/PID `2ccf:080a`; endpoints `0x03` OUT, `0x84` IN.
+- Accepts CDB hex as first argument (contiguous/colon-separated hex bytes).
+- Optional data-in length, optional output filename or `-` to print to stdout.
+- Optional data-out file as fourth argument.
+- Sends Bulk-Only CBW, optional data stage, Bulk-Only CSW.
+- On CHECK CONDITION, automatically issues `REQUEST SENSE`
+  (`03 00 00 00 12 00`, 18-byte data-in) and prints the 18 sense bytes.
+- Detaches/claims interface 0 and reattaches kernel driver afterward.
+- Supports **one direction per CBW**: it chooses direction from whether
+  `inlen` is nonzero (`inlen ? 0x80 : 0x00`) and uses
+  `datalen = inlen ? inlen : outlen`. Do **not** pass both data-in length and
+  data-out file to one invocation; the updater issues separate SCSI commands
+  for write and read/verify, so do the same in direct USB tests.
+- Example invocations from repo root:
+
+```bash
+# Standard INQUIRY, 36-byte data-in
+./oemfiles/analysis/usbscsi/usbscsi '12 00 00 00 24 00' 36 -
+
+# Rejected 0xFE subcommand 1 data-in probe (read-only)
+./oemfiles/analysis/usbscsi/usbscsi 'fe 45 50 41 53 01 00 00 00 00' 2048 -
+
+# Rejected 0xFF WRST data-out probe
+./oemfiles/analysis/usbscsi/usbscsi 'ff 45 50 41 53 53 00 00 00 55' 0 - wrst.bin
+```
+
+The last example requires a 4-byte `wrst.bin` containing `57 52 53 54`.
+Before any vendor probe, ensure no PC/SC daemon or other process is actively
+using the token.
+
+### Observed results on current `2ccf:080a` token
+
+Standard SCSI:
+
+- `INQUIRY` (`12 00 00 00 24 00`): status GOOD, 36 bytes returned:
+  `05 80 02 02 1f 00 00 00 48 53 20 55 53 42 20 20 44 65 76 69 63 65 ...`
+- `TEST UNIT READY`: status GOOD.
+- `READ CAPACITY(10)`: status GOOD; returned last LBA `0x40f`, block length
+  `0x800`.
+- `MODE SENSE(10)`: status GOOD.
+
+Vendor `0xFE`:
+
+- CDB `FE 45 50 41 53 01 00 00 00 00` with `data-in` length 2048:
+  - Bulk-Only CSW status `1` (CHECK CONDITION).
+  - Auto `REQUEST SENSE` returned 18 bytes:
+    ```text
+    70 00 05 00 00 00 00 0a 00 00 00 00 20 00 00 00 00 00
+    ```
+  - Decoding: fixed sense format `70`, sense key `05` (ILLEGAL REQUEST),
+    additional sense length `0a`, ASC/ASCQ `20 00`
+    (INVALID COMMAND OPERATION CODE).
+- CDB `FE 45 50 41 53 00 00 00 00 00` with the actual 128-byte `.sig`
+  as data-out:
+  - CHECK CONDITION, same ASC `0x20` / ASCQ `0x00`.
+  - Subsequent data-in also returned CHECK CONDITION (data bytes `00 00`).
+- Conclusion: current firmware rejects `0xFE EPAS` opcode/subcommand as
+  issued, at least in current state/mode.
+
+Vendor `0xFF`:
+
+- CDB `FF 45 50 41 53 53 00 00 00 55` with 4-byte `WRST` data-out:
+  - CHECK CONDITION, ASC `0x20` / ASCQ `0x00`.
+- Conclusion: current firmware rejects `0xFF` vendor tunnel CDB as issued.
+
+Probe caveat:
+
+- One earlier accidental test combined data-out and data-in arguments in a
+  single `usbscsi` invocation, corrupting framing. That test is invalid and
+  must not be interpreted as a valid combined protocol exchange. The six
+  observed results above use one direction per CBW.
+
+## Vendor installer/middleware analysis findings
+
+Extraction:
+
+- Both vendor setup EXEs are NSIS installers with 5 sections, 32-bit x86.
+  A standalone 7-Zip binary was used for extraction; extracted trees are
+  preserved under `oemfiles/extracted/`.
+- Current `HyperPKI_HYP2003_Setup.exe` (v1.1.26.911, 2026) payload contains:
+  - `HyperPKITokenManager_HYP2003.exe`
+  - `HyperPKICertD_HYP2003.exe`
+  - `HYP2003csp11IND64.dll` / `HYP2003csp11IND.dll` /
+    `HYP2003csp11IND_s.dll`, `.inf`, `.cat`, `.sig`
+  - `eps2003csp1164.dll`
+  - `SetupTool.dll`, `usbccid.sys` / `.inf` / `.CAT`
+  - `FtUiKit_u.dll`, CSP installer DLLs, language resources.
+- Older `HyperPKI_ePass2003_Setup.exe` payload contains:
+  - `Diagnostic_Tool.exe`
+  - `HyperPKITokenManager_ePass2003.exe`
+  - `HyperPKICertD_ePass2003.exe`
+  - `eps2003csp11v2.dll`, `eps2003csp11v264.dll`, `eps2003csp1164.dll`
+  - `SetupTool.dll`, `usbccid.sys` / `.inf` / `.CAT`
+  - language resources.
+
+Negative findings from strings/imports search:
+
+- No SCSI/CD-ROM vendor update code or relevant
+  `DeviceIoControl`/`SetupDi` imports were found in
+  `HyperPKITokenManager_HYP2003.exe`, `HYP2003csp11IND*.dll`, old
+  `Diagnostic_Tool.exe`, or FIPS `HyperPKIMgr` during initial inspection.
+- `HyperPKITokenManager_HYP2003.exe` has online update / PIN / admin-related
+  UI strings, but no obvious ISO/SCSI updater implementation in the
+  inspected strings/imports.
+- Linux `libcastle_v2.so` (older and newer FIPS versions) is a PKCS#11/CCID
+  library over libusb with crypto/OpenSSL/mbedTLS code; no obvious ISO/SCSI
+  update strings were found.
+- FIPS Linux config supports VID `096e` and VID `2ccf` udev rules.
+- These are initial negative searches, not full decompilation of every
+  middleware binary.
+
+## Web/search findings
+
+Official/observed HYP2003 URLs and related tools:
+
+- `charteredinfo.com/DSC/TokenDrivers/Middleware-Updater-for-HYP2003-Tokens.zip`
+  is the official utility download for HYP2003 tokens and matches the
+  supplied package.
+- Other related downloads observed:
+  - `HYP2003_Initialization_Tool.zip`
+  - `FIPS140-3_Token_ZeorizationTool.zip`
+  - `ePass2003-SDK.zip`
+  - `HYP2003-Setup-FIPS140-3.zip`
+  - `HYP2003-Linux-x86_64-FIPS140-3.zip`
+- Vendor setup archive candidate observed:
+  `https://www.hypersecu.com/_files/archives/5aae8d_8f16a71d57c34db1808d74031a89f29b.zip?dn=HyperPKI_HYP2003_Setup.zip`
+  (HEAD redirected to a Wix filesusr.com archive; current repo installer was
+  obtained through ISO extraction, no need to rely on this URL).
+- `hyperpki.com/ePass_v2_Update/` currently returns a JS lander redirect;
+  old Download_1/2/3.php paths did not yield files.
+- `dscfb.com` direct zip timed out/unavailable.
+- A krishnacomputers.online `Update-Driver-File-Inside-Token.zip` URL
+  returned 404.
+
+Security-policy context:
+
+- HYP2003 FIPS 140-3 security policy says module firmware components are
+  CRC-16 protected.
+- Older FIPS 140-2 policy for the family stated firmware updates not
+  supported.
+- This may indicate the FIPS 140-3 `2ccf:080a` generation does not accept the
+  old updater's vendor `0xFE`/`0xFF` protocol, or exposes a different update
+  mechanism/state. This is a hypothesis, not yet proven.
+
+## Open questions / blockers
+
+1. Why does the current `2ccf:080a` token reject the old updater's `0xFE`
+   and `0xFF` CDBs with ILLEGAL REQUEST / ASC `0x20` (INVALID COMMAND
+   OPERATION CODE)?
+   - Is the vendor opcode set different on HYP2003/FIPS 140-3?
+   - Is the command gated by a mode, unlock, authentication, alternate
+     `CDB[5..9]` argument, or a different vendor CDB layout?
+   - Does `WRST` need different timing/payload, or is `0xFF` not present on
+     this generation?
+   - Is ISO firmware update disabled entirely on FIPS 140-3 hardware?
+2. What is the actual vendor SCSI command set of `2ccf:080a`? No working
+   vendor write/update command has been identified.
+3. Do the current middleware/installer binaries or other official tools
+   (`HYP2003_Initialization_Tool.zip`,
+   `FIPS140-3_Token_ZeorizationTool.zip`, admin manager, SDK,
+   `usbccid.sys`, FIPS `HyperPKIMgr`) contain a different update/format/
+   initialization protocol or hidden vendor command?
+4. Does firmware verify the 128-byte `.sig` before or after changing flash?
+   Is verification bound to the image, token, or both?
+5. Is the update atomic/rollback-capable? Where is the ISO stored, and what
+   happens if power is lost or a chunk/finalization fails?
+6. Are `HyperPKI_251219.sig` and `HyperPKI_251219.iso` intended for the
+   current FIPS 140-3 token at all, or only for older FIPS 140-2 /
+   ePass2003Auto-family hardware?
+7. Can existing repo notes/scripts (`oemfiles/hyp2003/recover-lowlevel.py`)
+   reveal a valid vendor command format without touching flash?
+
+## Next steps (safe order)
+
+1. **Preserve baseline state**
+   - Current ISO is already backed up byte-identically at
+     `oemfiles/HyperPKI_260911/HyperPKI_260911.iso` and
+     `hyp2003-image.bin`.
+   - Capture USB descriptors/INQUIRY/sense state and read-only PKCS#11
+     inventory using the vendor module if needed, without concurrent
+     `pcscd`/OpenSC access.
+2. **Deeper REA/Ghidra analysis of current vendor binaries**
+   - Focus on `HYP2003csp11IND64.dll`, `HYP2003csp11IND.dll`,
+     `HyperPKITokenManager_HYP2003.exe`, `HyperPKICertD_HYP2003.exe`,
+     `SetupTool.dll`, `usbccid.sys`, `Diagnostic_Tool.exe`, and newer FIPS
+     `HyperPKIMgr`/`libcastle_v2.so`.
+   - Search for vendor SCSI/SCSI pass-through, `0xFE`/`0xFF`, `EPAS`,
+     `WRST`, `SCSI_PASS_THROUGH`, `IOCTL_SCSI_PASS_THROUGH`, `DeviceIoControl`,
+     `CCID`, firmware update, ISO, initialization, format, zeroization, and
+     admin command dispatch.
+   - Compare old/new Linux `libcastle_v2.so` and old/new Windows binaries for
+     added/removed vendor commands.
+3. **Acquire and inspect related official HYP2003 utilities**
+   - Download `HYP2003_Initialization_Tool.zip`,
+     `FIPS140-3_Token_ZeorizationTool.zip`, SDK/FIPS packages if available.
+   - Extract into `oemfiles/` and analyze statically with REA/strings before
+     considering any execution.
+   - Do not run format/initialization/zeroization tools against the token.
+4. **Validate candidate command surface conservatively**
+   - If a candidate vendor command/CDB is found, first send only no-data or
+     data-in probes while watching CSW status, sense bytes, USB
+     re-enumeration, `/dev/sr0` contents, and token PKCS#11 visibility.
+   - Keep per-probe logs in `oemfiles/`.
+   - Do not guess or fuzz write/erase/format/finalize opcodes.
+   - Never issue a real flash write/erase/finalize until signature
+     verification, finalization, and rollback behavior are understood.
+5. **Before any real update test**
+   - Confirm exact device-generation applicability of the updater/ISO/sig.
+   - Preserve full pre-update state (ISO bytes, descriptors/inquiry, PKCS#11
+     metadata, optional firmware/version info).
+   - Use a known-good vendor ISO first on a recoverable device only.
+   - Verify token re-enumerates and smart-card/PKCS#11/PKI functionality
+     remains intact afterward.
+6. **Only then** design and document a custom-ISO write procedure.
+
+## Commands known to work
+
+REA CLI:
+
+```bash
+npx -y rea-agents@7.2.0 analyze <path> --provider ghidra --format json > file
+npx -y rea-agents@7.2.0 list-procedures <path> --format json > file
+npx -y rea-agents@7.2.0 inspect-file-strings <path> --format json > file
+npx -y rea-agents@7.2.0 decompile-all <path> --output <fresh-dir> --format json
+```
+
+Note: `decompile-all` refuses an existing output directory unless it contains
+a valid `decompile-journal.jsonl`; use a fresh directory or resume an actual
+journal.
+
+Direct USB SCSI probe from repo root:
+
+```bash
+./oemfiles/analysis/usbscsi/usbscsi '12 00 00 00 24 00' 36 -
+./oemfiles/analysis/usbscsi/usbscsi 'fe 45 50 41 53 01 00 00 00 00' 2048 -
+```
+
+Build from source if needed (requires libusb development headers):
+
+```bash
+cc -O2 oemfiles/analysis/usbscsi/usbscsi.c -o oemfiles/analysis/usbscsi/usbscsi -lusb-1.0
+```
+
+Avoid concurrent PC/SC daemon or OpenSC access while using the token.
+
+## Evidence locations (all repo-durable)
+
+- Supplied updater package: `Middleware-Updater-for-HYP2003-Tokens.zip`
+- Current updater binary/ISO/sig: `oemfiles/Middleware-Updater-for-HYP2003-Tokens/`
+- Current token ISO and installer: `oemfiles/HyperPKI_260911/`
+- Older Feitian installer: `oemfiles/HyperPKI_210113/`
+- Old updater and ISO/sig: `oemfiles/epass2003auto-iso-updater-160803/`
+- Extracted installer payloads: `oemfiles/extracted/HyperPKI_260911_Setup/`
+  and `oemfiles/extracted/HyperPKI_ePass2003_Setup/`
+- New updater REA/Ghidra artifacts:
+  `oemfiles/analysis/scsiwriteiso_rea/`
+- Old updater REA/Ghidra artifacts:
+  `oemfiles/analysis/old_updater_rea/`
+- Direct USB probe source and binary:
+  `oemfiles/analysis/usbscsi/`
+- Existing vendor Linux PKCS#11/recovery notes:
+  `oemfiles/hyp2003/`, `oemfiles/HYP2003-Linux-x86_64/`
+- Newer FIPS Linux package:
+  `qrsign-cli/vendor/HYP2003-Linux-x86_64-FIPS140-3.zip`

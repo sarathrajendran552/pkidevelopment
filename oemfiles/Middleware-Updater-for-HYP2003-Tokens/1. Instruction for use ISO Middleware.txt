@@ -1,0 +1,11 @@
+Step by Step instruction for updating HYP2003 middleware using ISO updater tool.
+
+1.	Extract folder.
+
+2.	Double Click on ScsiWriteIso.exe, Click on select button and select HyperPKI_251219.iso (Disc Image File) file from folder.
+
+3.	Click on Update button.
+
+The In-built drivers in your ePass2003Auto got updated to latest version.
+
+
