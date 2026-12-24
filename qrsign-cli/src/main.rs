@@ -70,7 +70,7 @@ Use --help on any subcommand for its specific arguments.";
     name = "qrsign-cli",
     version,
     about = "Command-line PKCS#11 workbench for the Feitian ePass2003 / HYP2003",
-    long_about = "A CLI equivalent of the qrsign web application. It drives the vendor \
+    long_about = "A standalone command-line PKCS#11 workbench. It drives the vendor \
                   PKCS#11 module directly, lists token objects, generates RSA keys, attempts \
                   EC generation, imports certificates, exports public keys, creates PKCS#10 \
                   requests and self-signed certificates, signs messages, encrypts and decrypts \
@@ -1558,7 +1558,7 @@ fn open_service(module: Option<&Path>) -> Result<TokenService, AppError> {
             "Pass --module, set QRSIGN_PKCS11_MODULE, or place the vendor library at ./vendor/libcastle_v2.so.1.0.0.",
         )
         .with_details(
-            "Searched: ./vendor/, $CARGO_MANIFEST_DIR/vendor/, /usr/lib/, ../qrsign/vendor/, ../token-sign-web/vendor/, and ../hyp2003/.",
+            "Searched: ./vendor/, $CARGO_MANIFEST_DIR/vendor/, /usr/lib/, ../oemfiles/hyp2003/.",
         )
     })?;
     TokenService::open(path.to_path_buf())
@@ -1578,12 +1578,8 @@ fn discover_module() -> Option<PathBuf> {
         cwd.join("vendor/libcastle_v2.so.1.0.0"),
         manifest.join("vendor/libcastle_v2.so.1.0.0"),
         PathBuf::from("/usr/lib/libcastle_v2.so.1.0.0"),
-        cwd.join("../qrsign/vendor/libcastle_v2.so.1.0.0"),
-        manifest.join("../qrsign/vendor/libcastle_v2.so.1.0.0"),
-        cwd.join("../token-sign-web/vendor/libcastle_v2.so.1.0.0"),
-        manifest.join("../token-sign-web/vendor/libcastle_v2.so.1.0.0"),
-        cwd.join("../hyp2003/libcastle_v2.so.1.0.0"),
-        manifest.join("../hyp2003/libcastle_v2.so.1.0.0"),
+        cwd.join("../oemfiles/hyp2003/libcastle_v2.so.1.0.0"),
+        manifest.join("../oemfiles/hyp2003/libcastle_v2.so.1.0.0"),
     ];
 
     candidates
@@ -1686,11 +1682,9 @@ fn read_message(message: Option<String>, file: Option<&Path>) -> Result<String, 
         None => read_stdin_bytes("message")?,
     };
     String::from_utf8(bytes).map_err(|_| {
-        AppError::bad_request(
-            "invalid_message",
-            "The message is not valid UTF-8 text.",
+        AppError::bad_request("invalid_message", "The message is not valid UTF-8 text.").with_hint(
+            "This CLI signs text messages. Use a PKCS#11 tool for arbitrary binary input.",
         )
-        .with_hint("This CLI signs text messages. Use the web application or a PKCS#11 tool for arbitrary binary input.")
     })
 }
 

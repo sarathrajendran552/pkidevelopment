@@ -1,5 +1,10 @@
 # HYP2003 / PKI Dongle Summary
 
+> **Repository note:** This document preserves the original investigation
+> record. Historical paths such as `/home/user/playground/pki/...` and the
+> former `token-sign-web/` demo describe the original test environment; current
+> repository artifacts live under `qrsign-cli/`, `docs/`, and `oemfiles/`.
+
 **Last updated:** 2026-12-24
 
 **Scope:** Everything tested with the Feitian ePass2003 Auto / Hypersecu HYP2003

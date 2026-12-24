@@ -1,4 +1,8 @@
-# Plantoutilise2mb — HYP2003 2 MB virtual CD-ROM update investigation
+# HYP2003 2 MB virtual CD-ROM update investigation
+
+> **Repository note:** This document preserves the original investigation
+> record. Historical root-level duplicates that were later removed are marked
+> as such; current artifacts live under `qrsign-cli/`, `docs/`, and `oemfiles/`.
 
 ## Objective
 
@@ -63,8 +67,9 @@ Interfaces:
 - Standard `TEST UNIT READY`, `READ CAPACITY(10)`, and `MODE SENSE(10)` also
   succeeded over direct libusb Bulk-Only.
 - `/dev/sr0` contents (the mounted virtual ISO) are byte-identical to
-  `oemfiles/HyperPKI_260911/HyperPKI_260911.iso`:
-  - `hyp2003-image.bin` in the repo root is also byte-identical.
+  `oemfiles/HyperPKI_260911/HyperPKI_260911.iso`. (A duplicate copy named
+  `hyp2003-image.bin` was removed from the repository root during cleanup; the
+  archived ISO remains the canonical copy.)
 - Kernel behavior during direct USB access:
   - `/dev/sr0` and `sg_raw` vendor commands require root and fail with
     `EPERM` for this user because vendor opcodes are filtered by the kernel
@@ -97,9 +102,13 @@ Important device-generation discrepancy:
 
 ### Supplied HYP2003 updater package
 
-- Repo root: `Middleware-Updater-for-HYP2003-Tokens.zip`
+- Originally supplied as `Middleware-Updater-for-HYP2003-Tokens.zip` at the
+  repository root:
   - SHA-256:
     `4d7a1b4496c07fd139c6a21cda05f01729fc75b9028827fa354d33bcf0df2d34`
+  - The duplicate top-level ZIP was removed during repository cleanup; the
+    unpacked contents are preserved under
+    `oemfiles/Middleware-Updater-for-HYP2003-Tokens/`.
 - `oemfiles/Middleware-Updater-for-HYP2003-Tokens/ScsiWriteIso.exe`
   - 65,320 bytes; PE32 x86 GUI.
   - SHA-256:
@@ -961,8 +970,7 @@ Status update (2026-12-24, REA/Ghidra 12.2 of FIPS stack):
 
 1. **Preserve baseline state**
    - Current ISO is already backed up byte-identically at
-     `oemfiles/HyperPKI_260911/HyperPKI_260911.iso` and
-     `hyp2003-image.bin`.
+     `oemfiles/HyperPKI_260911/HyperPKI_260911.iso`.
    - Capture USB descriptors/INQUIRY/sense state and read-only PKCS#11
      inventory using the vendor module if needed, without concurrent
      `pcscd`/OpenSC access.
@@ -1032,7 +1040,8 @@ Avoid concurrent PC/SC daemon or OpenSC access while using the token.
 
 ## Evidence locations (all repo-durable)
 
-- Supplied updater package: `Middleware-Updater-for-HYP2003-Tokens.zip`
+- Supplied updater package (unpacked):
+  `oemfiles/Middleware-Updater-for-HYP2003-Tokens/`
 - Current updater binary/ISO/sig: `oemfiles/Middleware-Updater-for-HYP2003-Tokens/`
 - Current token ISO and installer: `oemfiles/HyperPKI_260911/`
 - Older Feitian installer: `oemfiles/HyperPKI_210113/`
@@ -1065,7 +1074,9 @@ artifact was modified.
 
 - Live working directory: `/home/sierra/playground/pkidevelopment`.
 - Git working tree clean at HEAD `0a5930d` (`rea_complete`).
-- Commit `0a5930d` added `Plantoutilise2mb.md`, `jsonsigner/ePass2003-Setup.exe`,
+- Commit `0a5930d` added `Plantoutilise2mb.md` (now
+  `docs/2mb-update-investigation.md`), a temporary
+  `jsonsigner/ePass2003-Setup.exe`,
   and `oemfiles/analysis/fips_libcastle/rea_evidence/libcastle_v2_fips1403_{evidence_bundle,snapshot}.json`.
 - Commit `4ad26d2` ("trim repo") removed `jsonsigner/vendor/` (including
   `libcastle_v2.so.1.0.0` and `windows/HYP2003csp11IND64.dll`). The equivalent
@@ -1088,11 +1099,11 @@ artifact was modified.
 | Artifact | SHA-256 | Result |
 |---|---|---|
 | `oemfiles/HyperPKI_260911/HyperPKI_260911.iso` | `26e4dc188fcfae230f483f146ccb6be0e1e4ae52776529af0b2129728fca22f0` | matches |
-| `hyp2003-image.bin` | same as above | byte-identical copy |
+| `hyp2003-image.bin` (removed duplicate) | same as above | was byte-identical copy |
 | `oemfiles/Middleware-Updater-for-HYP2003-Tokens/ScsiWriteIso.exe` | `accd8eebecbeca8719e120b2cdfd6a1aea881b56ac162a9a3578a84ab32dbd25` | matches |
 | `oemfiles/Middleware-Updater-for-HYP2003-Tokens/HyperPKI_251219.iso` | `2a16fba0ebb49de951b9ee1ebeba63ba8f8d75fe1c99b7d7ca16df59acf1b727` | matches |
 | `oemfiles/Middleware-Updater-for-HYP2003-Tokens/HyperPKI_251219.sig` | `4ace6f7fd7e36b16fef9ed31899523fd0c44ec1251b77036980862f9d6ffe6ce` | matches |
-| `Middleware-Updater-for-HYP2003-Tokens.zip` | `4d7a1b4496c07fd139c6a21cda05f01729fc75b9028827fa354d33bcf0df2d34` | matches |
+| `Middleware-Updater-for-HYP2003-Tokens.zip` (removed duplicate) | `4d7a1b4496c07fd139c6a21cda05f01729fc75b9028827fa354d33bcf0df2d34` | matched; unpacked copy retained |
 | `oemfiles/extracted/HYP2003-Linux-x86_64-FIPS140-3/redist/HyperPKIMgr` | `d8870722722540b276855d42f7c15bbc23746ced72281711f394d5b9b3381a87` | matches |
 | `oemfiles/extracted/HYP2003-Linux-x86_64-FIPS140-3/redist/libcastle_v2.so.1.0.0` | `75df0f4a474f88996b0218e6c0b41f99a0d5825b03900a3d48b6d38384f8e9e0` | matches |
 

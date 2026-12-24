@@ -312,4 +312,5 @@ Bus 001 Device 005: ID 2ccf:080a Hypersecu USB TOKEN
   evidence.
 - `oemfiles/analysis/static_scans/crc16_scan_results.txt`.
 - Preserved ISO: `oemfiles/HyperPKI_260911/HyperPKI_260911.iso`
-  (SHA-256 `26e4dc18...`), `hyp2003-image.bin`.
+  (SHA-256 `26e4dc18...`). A duplicate root copy (`hyp2003-image.bin`) was
+  removed during repository cleanup.

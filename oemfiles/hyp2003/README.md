@@ -18,7 +18,7 @@ The original eMudhra Class 3 Individual DSC was **expired** (2021-12-07 →
 > **Recovery note:** an accidental OpenSC `pkcs15-init -E -T` deleted the vendor
 > master file. The token was recovered on 2026-11-05 with the vendor-only
 > low-level initialization path. Do **not** use OpenSC write/erase commands on
-> this token. See `../SummaryofPKI.md` §2.5 and `recover-lowlevel.py`.
+> this token. See `../../docs/pki-summary.md` §2.5 and `recover-lowlevel.py`.
 
 Stock OpenSC / `pkcs15-tool` / `opensc-pkcs11.so` do **not** work: the card holds a
 Feitian `ENTERSAFE-ESPK` / `mscp` container filesystem, not PKCS#15.

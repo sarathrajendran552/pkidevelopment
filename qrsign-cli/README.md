@@ -1,12 +1,8 @@
 # qrsign-cli
 
 A standalone Rust command-line application for the Feitian ePass2003 /
-Hypersecu HYP2003 PKI token. It is the CLI equivalent of the sibling
-[`qrsign`](../qrsign/) web application and talks directly to the vendor PKCS#11
-module (`libcastle_v2.so.1.0.0`).
-
-The CLI is intentionally separate from the web app. The original `qrsign`
-project, its browser UI, and its Python demo remain unchanged.
+Hypersecu HYP2003 PKI token. It talks directly to the vendor PKCS#11 module
+(`libcastle_v2.so.1.0.0`) and has no web-server dependency.
 
 ## What it can do
 
@@ -43,18 +39,20 @@ project, its browser UI, and its Python demo remain unchanged.
   confirmation guard.
 - Emit human-readable output or machine-readable JSON with `--json`.
 
-## Relationship to the web app
+## Architecture
 
-The CLI reuses the token and certificate logic from the web app:
+The token and certificate logic was originally shared with an earlier web
+application that is no longer part of this repository. In this standalone
+project:
 
-| File | Origin / CLI adaptation |
+| File | Responsibility |
 | --- | --- |
-| `src/token.rs` | Copied from `../qrsign/src/token.rs`. PKCS#11 operations are shared. HTTP status codes were replaced with CLI error constructors and hints were reworded for CLI flags. The CLI-specific additions are the vendor auxiliary calls `EP_SetTokenLabel` and `EP_GetPinInfo`, plus RSA `CKM_RSA_PKCS` and AES `CKM_AES_CBC_PAD` encrypt/decrypt helpers. |
-| `src/cert.rs` | Copied from the web app. X.509 parsing, PEM, base64, and DER helpers. |
-| `src/usb.rs` | Copied from the web app. Linux sysfs detection for Feitian and Hypersecu dongles. |
-| `src/error.rs` | CLI-specific rewrite. Same descriptive error codes, hints, and PKCS#11 mapping, but no axum/HTTP dependency. |
-| `src/x509.rs` | CLI-specific pure-Rust X.509 construction (`x509-cert`, `rsa`, `der`). Builds the TBS DER locally and asks the token to sign it with `CKM_SHA256_RSA_PKCS`. |
-| `src/main.rs` | New CLI entry point using clap, rpassword, JSON output, module discovery, and command dispatch. |
+| `src/token.rs` | PKCS#11 operations plus the vendor auxiliary calls `EP_SetTokenLabel` and `EP_GetPinInfo`, RSA `CKM_RSA_PKCS` and AES `CKM_AES_CBC_PAD` encrypt/decrypt helpers. |
+| `src/cert.rs` | X.509 parsing, PEM, base64, and DER helpers. |
+| `src/usb.rs` | Linux sysfs detection for Feitian and Hypersecu dongles. |
+| `src/error.rs` | CLI error codes, hints, and PKCS#11 error mapping with no HTTP dependency. |
+| `src/x509.rs` | Pure-Rust X.509 construction (`x509-cert`, `rsa`, `der`). Builds the TBS DER locally and asks the token to sign it with `CKM_SHA256_RSA_PKCS`. |
+| `src/main.rs` | CLI entry point using clap, rpassword, JSON output, module discovery, and command dispatch. |
 | `vendor/libcastle_v2.so.1.0.0` | Bundled 2026 HyperPKI HYP2003 Linux module; supports both Feitian and Hypersecu variants. |
 
 The CLI does not include axum, tokio, tower-http, or any web-server code. It
@@ -186,12 +184,8 @@ Resolution order is:
 3. `./vendor/libcastle_v2.so.1.0.0`
 4. `$CARGO_MANIFEST_DIR/vendor/libcastle_v2.so.1.0.0`
 5. `/usr/lib/libcastle_v2.so.1.0.0`
-6. `./../qrsign/vendor/libcastle_v2.so.1.0.0`
-7. `$CARGO_MANIFEST_DIR/../qrsign/vendor/libcastle_v2.so.1.0.0`
-8. `./../token-sign-web/vendor/libcastle_v2.so.1.0.0`
-9. `$CARGO_MANIFEST_DIR/../token-sign-web/vendor/libcastle_v2.so.1.0.0`
-10. `./../hyp2003/libcastle_v2.so.1.0.0`
-11. `$CARGO_MANIFEST_DIR/../hyp2003/libcastle_v2.so.1.0.0`
+6. `../oemfiles/hyp2003/libcastle_v2.so.1.0.0`
+7. `$CARGO_MANIFEST_DIR/../oemfiles/hyp2003/libcastle_v2.so.1.0.0`
 
 Explicit example:
 
@@ -877,8 +871,8 @@ reinitialized, but the new user PIN was not applied.
 
 If the token is already erased and normal `C_InitToken` fails inside the vendor
 module with `CKR_GENERAL_ERROR`, the existing vendor-only recovery path in
-`../hyp2003/recover-lowlevel.py` may be required. Do not use OpenSC write/erase
-commands on this token.
+`../oemfiles/hyp2003/recover-lowlevel.py` may be required. Do not use OpenSC
+write/erase commands on this token.
 
 ## PIN handling
 
@@ -913,7 +907,7 @@ the PIN is omitted; they simply list public data. Set `QRSIGN_PIN` or pass
 
 If the token rejects a PIN, stop after the first failure. Repeated wrong
 attempts can lock the token. Use the vendor/PUK recovery procedure or the
-recovery notes in the parent project; do not guess repeatedly.
+recovery notes in `docs/pki-summary.md`; do not guess repeatedly.
 
 ## JSON output
 
@@ -1023,9 +1017,9 @@ including after the vendor module has been loaded, so piping into tools such as
 - Certificates can be imported as PEM, base64 DER, or raw DER.
 - Without a PIN, certificate listing is public and private-key matching is not
   checked. This is reported explicitly so it is not confused with “no key”.
-- There is deliberately no object-delete command in the CLI because the web app
-  does not expose one either. Temporary test objects should be removed with a
-  separate, explicitly reviewed PKCS#11 helper.
+- There is deliberately no object-delete command in the CLI. Temporary test
+  objects should be removed with a separate, explicitly reviewed PKCS#11
+  helper.
 
 ## Vendor extension notes
 
@@ -1079,10 +1073,10 @@ qrsign-cli/
 ├── src/
 │   ├── main.rs      CLI commands, clap definitions, output, PIN/module handling
 │   ├── error.rs     CLI error type and PKCS#11 error mapping
-│   ├── token.rs     PKCS#11 operations (copied from ../qrsign) plus vendor
-│   │                auxiliary calls for PIN info and token labels
-│   ├── cert.rs      X.509/PEM/base64/DER helpers (copied from ../qrsign)
-│   └── usb.rs       Linux sysfs Feitian/Hypersecu detection (copied from ../qrsign)
+│   ├── token.rs     PKCS#11 operations plus vendor IN/OUT helpers
+│   ├── cert.rs      X.509/PEM/base64/DER helpers
+│   ├── x509.rs      Pure-Rust X.509 certificate/CSR construction
+│   └── usb.rs       Linux sysfs Feitian/Hypersecu detection
 ├── tests/
 │   └── aes_multipart.rs   Ignored hardware test: session-key AES round trip
 └── vendor/
@@ -1184,8 +1178,8 @@ device is present as `096e:080a` or `2ccf:080a`.
 The vendor module can return `CKR_GENERAL_ERROR` when the token is erased,
 uninitialized, or not recognized by the vendor firmware. Normal `C_InitToken`
 may fail inside the vendor driver in that state. Use the vendor-only recovery
-path described in the parent project and `../hyp2003/recover-lowlevel.py`; do
-not use OpenSC write/erase commands.
+path described in the repository documentation and
+`../oemfiles/hyp2003/recover-lowlevel.py`; do not use OpenSC write/erase commands.
 
 ### PIN rejected
 
