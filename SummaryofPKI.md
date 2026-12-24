@@ -1,74 +1,171 @@
 # HYP2003 / PKI Dongle Summary
 
-**Last updated:** 2026-11-05  
-**Scope:** everything tested with the Feitian ePass2003 Auto / Hypersecu HYP2003
-token in this workspace, including the working PKCS#11 setup, the current token
-state, the recovery from the accidental OpenSC erase, signing tests, key
-generation, CSR/certificate methods, NSS/SSH integration, the web demo, and the
-limits discovered around private-key import.
+**Last updated:** 2026-12-24
 
-> This document describes a **local test token**. The certificate currently on
-> the token is self-signed and is **not a legally valid DSC**. A real DSC needs a
-> CA-issued certificate for a key generated on the token.
+**Scope:** Everything tested with the Feitian ePass2003 Auto / Hypersecu HYP2003
+token in this workspace: PKCS#11 setup, token-state snapshots, recovery from an
+accidental OpenSC erase, signing tests, key generation, CSR and certificate
+methods, NSS/SSH integration, the web demo, private-key import limits, and the
+2026-12-24 storage experiments covering `CKO_DATA`, shared memory accounting,
+RSA keypair storage cost, object deletion, and private-key-only storage.
 
----
-
-## 0. Short version
-
-- The token works only with the vendor module
-  `libcastle_v2.so.1.0.0`, not with stock OpenSC/`pkcs15-tool`.
-- The token serial is `2A2602248016801C`; it currently presents the label
-  `HYP2003`.
-- The token was accidentally erased with OpenSC `pkcs15-init -E -T` and was
-  recovered on 2026-11-05 with the vendor-only
-  `E_LowLevelPKIInitToken` auxiliary call. See §2.5.
-- The token now has one RSA-2048 keypair and one local test certificate, both
-  under CKA_ID `01`. The keypair label is `Test User`.
-- Private keys are marked `sensitive, always sensitive, never extractable,
-  local`. They cannot be exported.
-- Signing with `SHA256-RSA-PKCS` works and verifies with both OpenSSL and
-  Python `cryptography`.
-- Generating a new RSA keypair on the token works with both `pkcs11-tool` and
-  `python-pkcs11`.
-- Creating a CSR for an existing on-token key works through NSS `certutil`.
-- Importing an externally generated private key or P12 **does not work** and is
-  expected to fail. Only certificate-only import works.
-- The web demo in `token-sign-web/` starts with `uv` and signs a 200-character
-  statement in roughly 0.2 seconds.
+> **Important:** This document describes a **local test token** and includes
+> two different token snapshots. Some certificates and keys described here were
+> self-signed test objects and are **not legally valid DSCs**; they are not
+> trusted by portals or OS trust stores. Always confirm the current token
+> serial, object inventory, and certificate before running commands or relying
+> on an identity. The main snapshots are:
+>
+> - **2026-12-24 storage snapshot:** serial `HS32607160118276`; 5 certificates,
+>   2 RSA-2048 keypairs, 1 AES secret key, 0 `CKO_DATA` objects.
+> - **2026-11-05 recovery snapshot:** serial `2A2602248016801C`; one local test
+>   RSA-2048 keypair and one self-signed test certificate under `CKA_ID=01`.
+>
+> See §2 for the snapshots and §7 for recovery/history details.
 
 ---
 
-## 1. Hardware, driver, and host setup
+## Contents
+
+1. [At a Glance](#1-at-a-glance)
+2. [Token and Environment](#2-token-and-environment)
+3. [Feature and Test Matrix](#3-feature-and-test-matrix)
+4. [Storage Model and Capacity](#4-storage-model-and-capacity)
+5. [PKI Workflows](#5-pki-workflows)
+6. [Integrations](#6-integrations)
+7. [Recovery and Token History](#7-recovery-and-token-history)
+8. [Security and Operational Notes](#8-security-and-operational-notes)
+9. [Troubleshooting](#9-troubleshooting)
+10. [Files and Artifacts](#10-files-and-artifacts)
+11. [Recommended Next Steps](#11-recommended-next-steps)
+12. [Glossary](#12-glossary)
+
+**Conventions used in commands:**
+
+- `$MOD` is the vendor PKCS#11 module; `$TOKEN_PIN` is the user PIN. Never loop
+  over PIN guesses; a wrong PIN consumes a retry.
+- Examples using `ID=01` come from the 2026-11-05 snapshot. On another token,
+  list objects first and substitute the correct ID.
+- `CKA_*` are PKCS#11 **attributes**; `CKO_*` are PKCS#11 **object classes**.
+  There is no `CKA_DATA` object class. The data object class is `CKO_DATA`, and
+  its payload attribute is `CKA_VALUE`.
+
+---
+
+## 1. At a Glance
+
+| Question | Short answer |
+| --- | --- |
+| Which module works? | Vendor module `libcastle_v2.so.1.0.0` only; stock OpenSC/`pkcs15-tool` is not compatible. |
+| Token serial / label? | 2026-12-24: `HS32607160118276`; 2026-11-05: `2A2602248016801C`. Label `HYP2003`. Confirm before use. |
+| Current objects? | 2026-12-24 snapshot: 5 certificates, 2 RSA-2048 keypairs, 1 AES secret key, 0 `CKO_DATA` objects. All 2026-12-24 test objects were deleted. |
+| Available memory? | Shared public pool: `totalPublicMemory=63488`, `freePublicMemory=31744`; `totalPrivateMemory=0`, `freePrivateMemory=0` at the 2026-12-24 baseline. |
+| Can private keys be exported? | No. Existing and generated private keys report `sensitive`, `always sensitive`, `not extractable`, `never extractable`, `private`; direct `CKA_VALUE` reads fail with `CKR_ATTRIBUTE_SENSITIVE`. |
+| Can external private keys/P12 be imported? | No. Direct import fails with `CKR_TEMPLATE_INCONSISTENT`; OEM app reports status 4 / `5030`. Only certificates can be imported. |
+| Can arbitrary data/CBOR be stored? | **Yes**, in `CKO_DATA` objects (class `CKO_DATA`, payload `CKA_VALUE`). Tested with arbitrary binary bytes including embedded NUL and `0xFF`, in-place update, replug persistence, and deletion. |
+| How do I make data persistent? | Set `CKA_TOKEN=true` explicitly. Omitted `CKA_TOKEN` creates a session-only object on this vendor module. |
+| How should I set `CKA_PRIVATE`? | Default to `CKA_PRIVATE=true` for sensitive/integrity-sensitive data. `CKA_PRIVATE=false` data is readable, creatable, modifiable, and deletable without login on this module; `CKA_PRIVATE=true` requires user login. `CKA_PRIVATE` is not encryption. |
+| How much space does data use? | Shared pool. 4 × 1 KiB `CKO_DATA` objects consumed 6 KiB whether public or private. Budget at least 1 KiB per object. |
+| How much space does a keypair use? | RSA-2048 full keypair: 3 KiB (3072 bytes). Private-only key (public `CKA_TOKEN=false`): 2 KiB (2048 bytes). |
+| Can the token hold only the private key? | Yes. Generate with public `CKA_TOKEN=false` and private `CKA_TOKEN=true`; the public key exists only during the generation session, so export/use it before closing that session. The private key persists. |
+| Can token objects be deleted? | Yes, with login, via `C_DestroyObject`. Deletion is irreversible and per-object; deleting a private key does not delete its public key or certificate. |
+| Can I store data in a key or certificate object? | No, not as general-purpose storage. Use `CKO_DATA`; keys are for cryptographic operations, certificates are public/fixed-format X.509, and private keys are non-exportable. |
+| Does signing work? | Yes: `SHA256-RSA-PKCS` with OpenSSL and Python verification; the web demo signs roughly 0.2 s per statement. |
+
+### Quick task map
+
+| I want to... | Go to |
+| --- | --- |
+| Check the token and list objects | §2 and §5.2 |
+| Store CBOR/metadata on the token | §4.2–§4.3 |
+| Estimate available storage | §4.4 |
+| Generate a keypair | §5.3 |
+| Keep only the private key on the token | §4.5 |
+| Make a CSR | §5.4 |
+| Import a CA certificate | §5.5 |
+| Sign and verify | §5.6 |
+| Delete objects | §5.7 |
+| Use the web demo | §6.1 |
+| Recover an erased token | §7.1 |
+| Diagnose an error | §9 |
+
+---
+
+## 2. Token and Environment
+
+> **Check the token before running anything.** The two snapshots below have
+> different serials and inventories. Use `pkcs11-tool -L` or a token-info call
+> to see which token is connected. Do not assume `CKA_ID=01` is present.
+
+### 2.1 Current storage-test snapshot (2026-12-24)
+
+This is the snapshot used for the storage experiments in §4.
+
+| Property | Value |
+| --- | --- |
+| Token label | `HYP2003` |
+| Manufacturer / model | Hypersecu / `HYP2003` |
+| Reported serial | `HS32607160118276` |
+| Memory | `totalPublicMemory=63488`, `freePublicMemory=31744`, `totalPrivateMemory=0`, `freePrivateMemory=0` |
+| Object inventory | 5 certificates, 2 RSA-2048 private keys, 2 RSA-2048 public keys, 1 AES secret key, 0 `CKO_DATA` objects |
+| Test residue | None; all temporary `CKO_DATA` and keypair objects were deleted |
+| Module used for storage tests | `/home/user/playground/pkitowebauthn/pkidevelopment/qrsign-cli/vendor/libcastle_v2.so.1.0.0` |
+
+Existing private keys in this snapshot both reported `sensitive=true`,
+`always_sensitive=true`, `extractable=false`, `never_extractable=true`, and
+`private=true`; direct `CKA_VALUE` reads failed with
+`CKR_ATTRIBUTE_SENSITIVE`. A direct object count and memory check after cleanup
+returned the inventory and memory values above.
+
+### 2.2 Earlier recovery snapshot (2026-11-05)
+
+This is the snapshot after the accidental OpenSC erase and the vendor-level
+recovery. It is the source of the `ID=01` examples in §5.
+
+| Property | Value |
+| --- | --- |
+| Reported serial | `2A2602248016801C` |
+| Token label | `HYP2003` |
+| Keypair | RSA-2048 public + private, key label `Test User`, `CKA_ID=01` |
+| Certificate | Local self-signed test certificate, label `Local Test (not a DSC)`, same `CKA_ID=01` |
+| Status | Local demo identity only; **not a legally valid DSC** |
+| Full identity details | §7.3 |
+
+The token was accidentally erased with OpenSC and recovered using the vendor
+low-level initialization call; see §7.1.
+
+### 2.3 Hardware, module, and host setup
 
 | Item | Value |
 | --- | --- |
 | USB identity | `096e:080a` — Feitian `ePass2003Auto` |
 | ATR | Reports `epass2003` |
 | Product | Hypersecu HYP2003 (HyperPKI / EnterSafe ESPK firmware) |
-| Token label | `HYP2003` (current) |
-| Manufacturer | `Hypersecu` |
-| Model | `HYP2003` |
-| Serial | `2A2602248016801C` |
-| Hardware version | `1.0` |
-| Firmware version | `1.0` |
+| Token label | `HYP2003` |
+| Manufacturer / model | Hypersecu / `HYP2003` |
+| Serial observed | `2A2602248016801C` (2026-11-05); `HS32607160118276` (2026-12-24) |
+| Hardware / firmware (2026-11-05) | `1.0` / `1.0` |
 | PIN length | 8–255 characters |
-| Token flags | `login required`, `rng`, `SO PIN to be changed`, `token initialized`, `PIN initialized`, `user PIN to be changed` |
+| Token flags (2026-11-05) | `login required`, `rng`, `SO PIN to be changed`, `token initialized`, `PIN initialized`, `user PIN to be changed` |
 | PKCS#11 module | Hypersecu `libcastle_v2.so.1.0.0` |
 | Cryptoki version | `2.20` |
 | Module manufacturer | `Feitian Technologies Co., Ltd.` |
 | Module library | `Feitian PKCS#11 Library. (ver 1.20)` |
 
-### Working module locations
+#### Working module locations
 
 ```text
 /usr/lib/libcastle_v2.so.1.0.0
 /home/user/playground/pki/hyp2003/libcastle_v2.so.1.0.0
 /home/user/playground/pki/token-sign-web/vendor/libcastle_v2.so.1.0.0
+
+# Used for the 2026-12-24 storage tests:
+/home/user/playground/pkitowebauthn/pkidevelopment/qrsign-cli/vendor/libcastle_v2.so.1.0.0
 ```
 
 The web app prefers `token-sign-web/vendor/libcastle_v2.so.1.0.0`.
 
-### Important driver limitation
+#### Important driver limitation
 
 Stock OpenSC is **not** compatible with this card:
 
@@ -76,116 +173,22 @@ Stock OpenSC is **not** compatible with this card:
 - `pkcs15-tool`
 - generic PKCS#15 tooling
 
-do not work because the token uses a Feitian `ENTERSAFE-ESPK` / `mscp`
+They do not work because the token uses a Feitian `ENTERSAFE-ESPK` / `mscp`
 container filesystem, not PKCS#15.
 
-The vendor module talks to the token over USB directly (`libusb`). Do not run
-`pcscd`/OpenSC against the same token at the same time; if the vendor module
+The vendor module talks to the token over USB directly (`libusb`). Do **not**
+run `pcscd`/OpenSC against the same token at the same time; if the vendor module
 reports “no token”, stop `pcscd` and retry.
 
-### USB permissions
+#### USB permissions
 
 On a desktop session, udev `uaccess` normally grants the logged-in user access
-to `/dev/bus/usb/...`. For headless/SSH use, either add a udev rule or run the
-client as a user with access:
+to `/dev/bus/usb/...`. For headless/SSH use, add a udev rule or run the client
+as a user with access:
 
 ```udev
 SUBSYSTEM=="usb", ATTR{idVendor}=="096e", ATTR{idProduct}=="080a", TAG+="uaccess", MODE="0660", GROUP="pcscd"
 ```
-
----
-
-## 2. Current token state
-
-This is the state after the accidental OpenSC erase and the vendor-level
-recovery on 2026-11-05.
-
-### 2.1 Token information
-
-```bash
-export MOD=/usr/lib/libcastle_v2.so.1.0.0
-pkcs11-tool --module "$MOD" -I
-pkcs11-tool --module "$MOD" -L
-```
-
-Observed:
-
-```text
-Cryptoki version 2.20
-Manufacturer     Feitian Technologies Co., Ltd.
-Library          Feitian PKCS#11 Library. (ver 1.20)
-
-Slot 0 (0x1): ES SLOT 1
-  token label        : HYP2003
-  token manufacturer : Hypersecu
-  token model        : HYP2003
-  token flags        : login required, rng, SO PIN to be changed,
-                       token initialized, PIN initialized,
-                       user PIN to be changed
-  hardware version   : 1.0
-  firmware version   : 1.0
-  serial num         : 2A2602248016801C
-  pin min/max        : 8/255
-```
-
-### 2.2 Current key and certificate inventory
-
-| CKA_ID | Label | Objects | Certificate? | Status |
-| --- | --- | --- | --- | --- |
-| `01` | `Test User` (key); `Local Test (not a DSC)` (cert) | RSA-2048 public + private + X.509 cert | Yes | **Active local demo key/cert** |
-
-Private-key attributes:
-
-```text
-Usage:  decrypt, sign, signRecover, unwrap
-Access: sensitive, always sensitive, never extractable, local
-```
-
-Direct `C_GetAttributeValue(CKA_VALUE)` on the private key is refused with
-`CKR_ATTRIBUTE_SENSITIVE`. The boolean attributes confirm
-`CKA_SENSITIVE=True`, `CKA_EXTRACTABLE=False`, `CKA_ALWAYS_SENSITIVE=True`,
-and `CKA_NEVER_EXTRACTABLE=True`.
-
-Public-key attributes:
-
-```text
-Usage:  encrypt, verify, verifyRecover, wrap
-Access: local
-```
-
-The active key modulus starts with:
-
-```text
-c4acd15108a61dea905050bac06be041a846efaed7dbfde25f16a00637739314...
-```
-
-> The key and certificate use different labels but the **same CKA_ID** (`01`).
-> Use the **CKA_ID** to match a certificate with its private key. The old
-> `f2:5e...`, `42:4d...`, and earlier `01` objects were destroyed by the erase
-> and no longer exist.
-
-### 2.3 Active certificate details
-
-```text
-Subject:      CN=Test User, O=Local Test, C=IN
-Issuer:       CN=Test User, O=Local Test, C=IN
-Serial:       1CE04973E6C6CEB82B71A34781F03E5225CFD65C
-Not before:   2026-11-05T06:02:36+00:00
-Not after:    2027-11-05T06:03:36+00:00
-Key:          RSA 2048-bit
-Signature:    sha256WithRSAEncryption
-SHA-256:      96:B1:EE:86:CC:26:16:A2:F2:23:8D:7A:12:F0:BB:37:7B:54:07:8B:2A:96:76:08:48:BA:0C:DD:77:4B:FC:FF
-Basic constraints: CA:FALSE (critical)
-Key usage:         digitalSignature, nonRepudiation, keyEncipherment (critical)
-Extended key usage: clientAuth, emailProtection
-Self-signed:       yes
-Certificate signature: valid, made by the on-token private key
-```
-
-This is a local test certificate. It is self-signed, has no DSC policy
-extensions, and is not trusted by portals or operating-system trust stores. It
-exists only so the local web demo has a certificate next to the non-exportable
-key.
 
 ### 2.4 Supported mechanisms (relevant subset)
 
@@ -205,120 +208,25 @@ SHA-1, SHA256         digest/sign/verify
 
 The web app uses `SHA256-RSA-PKCS`.
 
-### 2.5 Recovery after the accidental OpenSC erase
-
-**What happened:** an OpenSC operation (`pkcs15-init -E -T`, `epass2003` driver)
-deleted the token's master file (MF). The stock OpenSC tools do not understand
-the Feitian container file system, so afterwards the vendor module could not
-read the token:
-
-```text
-C_GetTokenInfo() failed: rv = CKR_GENERAL_ERROR
-```
-
-`C_InitToken` also failed with `CKR_GENERAL_ERROR (0x5)` because it calls
-`Slot::CheckUpdate()` first, which fails with the internal vendor error
-`0x80100026` before any PIN is checked. Repeated PIN attempts were therefore
-neither necessary nor attempted.
-
-**Recovery path:** the vendor library exports `E_GetAuxFunctionList`, whose
-returned table contains `E_LowLevelPKIInitToken` at byte offset `+0x02`. That
-function calls `Slot::LowLevelPKIInit()` → `CToken2003::LowLevelPKIInit()` →
-`CToken2003::PkiInit()`, which recreates the MF, ADF, PIN files, and token-info
-record without going through `Slot::CheckUpdate()`.
-
-The recovery input structure (`_AUX_INIT_TOKEN_LOWLEVL_PKI`) has this layout:
-
-```text
-+0x02  char*   token label
-+0x12  char*   SO PIN
-+0x1a  char*   user PIN
-+0x22  uint8   SO PIN max tries
-+0x23  uint8   user PIN max tries
-+0x3f  uint64  extra token-info qword
-```
-
-The recovery call used slot `1`, label `HYP2003`, and the existing test PINs
-`12345678`/`12345678` with 10 tries. It returned `0x0`, after which
-`C_GetTokenInfo` also returned `0x0`. No PIN was guessed.
-
-The working probe is kept at
-`/home/user/playground/pki/hyp2003/recover-lowlevel.py`. The important part is
-that it calls the auxiliary table entry directly, not `C_InitToken`. The script
-checks `C_GetTokenInfo` first and refuses to run on a healthy token unless
-`--force` is given, because reinitializing a working token destroys its objects.
-
-> Do **not** run `pkcs15-init`, `opensc-tool`, or any other OpenSC write/reset
-> command against this token. OpenSC's `epass2003` erase path is destructive and
-> is not compatible with the vendor container file system. Use only the vendor
-> module for normal operation.
-
-After recovery, a fresh RSA-2048 keypair was generated on-token:
-
-```bash
-pkcs11-tool --module "$MOD" --login --pin "$TOKEN_PIN" \
-  --keypairgen --key-type rsa:2048 --id 01 \
-  --label "Test User" --usage-sign
-```
-
-The private key reports `sensitive, always sensitive, never extractable,
-local`. A local self-signed test certificate was then installed under the same
-CKA_ID for the web demo. It is not a DSC.
-
 ---
 
-## 3. Historical state before the factory reset
-
-Before the token was reset, it presented different content and a different
-label. This is kept here because it explains the old files and the expired DSC.
-
-| Item | Old state |
-| --- | --- |
-| Token label | `Novel Digital India 95000 96111` |
-| Serial | `2A2602248016801C` (same hardware) |
-| Contents | eMudhra Class 3 Individual DSC |
-| Subject | `CN=PRAVEEN JAHAGIRDAR, O=PERSONAL, C=IN` |
-| Chain | leaf → e-Mudhra Sub CA for Class 3 Individual 2014 → e-Mudhra CA 2014 → CCA India 2014 |
-| Validity | 2021-12-07 → 2023-12-07 (**expired**) |
-| Old leaf key ID | `{f8549bad-c7de-4095-8224-4143127f5991}\0` encoded as a 40-byte ASCII/NUL CKA_ID |
-| Old OpenSC status | Did not work; card is not PKCS#15 |
-| Old vendor module | `libcastle_v2.so.1.0.0` worked |
-
-The old eMudhra DSC was already expired when tested, so portals and TLS client
-auth would reject it even though the cryptographic signing operation worked.
-
-The later factory reset erased that old content and created an intermediate
-`HYP2003` test state. An accidental OpenSC erase then removed the vendor master
-file; the token was recovered on 2026-11-05 with the vendor low-level
-initialization path described in §2.5. The old eMudhra private key is not
-recoverable from the token; reissue/renewal is required if that DSC is needed
-again.
-
-> `hyp2003/test-sign.sh` now defaults to the current key/certificate ID `01`.
-> Run it with the current PIN:
->
-> ```bash
-> TOKEN_PIN=... ./hyp2003/test-sign.sh
-> ```
-
----
-
-## 4. Feature and test matrix
+## 3. Feature and Test Matrix
 
 | Area | Test | Result |
 | --- | --- | --- |
 | Enumeration | `pkcs11-tool -I`, `-L`, `-M` | Pass |
 | Login | User PIN login | Pass |
 | Object listing | Certificates, public keys, private keys | Pass |
-| Recovery | Vendor `E_LowLevelPKIInitToken` after OpenSC erase | Pass; MF/file system recreated without PIN guessing |
+| Recovery | Vendor `E_LowLevelPKIInitToken` after OpenSC erase | Pass; MF/file system recreated without PIN guessing (§7.1) |
 | Key generation | `pkcs11-tool --keypairgen`, RSA-2048, ID `01`, label `Test User` | Pass; private key non-exportable |
 | Key generation | `python-pkcs11` `generate_keypair`, RSA-2048 | Pass (temporary ID 99, deleted) |
 | Private-key protection | `CKA_SENSITIVE`, `CKA_EXTRACTABLE` | Sensitive, always sensitive, never extractable |
+| Private-key read | `C_GetAttributeValue(CKA_VALUE)` | Refused with `CKR_ATTRIBUTE_SENSITIVE` |
 | Certificate read | Export DER from token | Pass |
 | Certificate-only import | Local self-signed cert imported under ID `01` | Pass |
 | External private-key import | `--write-object mykey.pem --type privkey` | **Fails** with `CKR_TEMPLATE_INCONSISTENT (0xd1)` |
 | P12 import through OEM app | `mycertificate*.p12` | **Fails** with OEM status 4 / `5030 = Certificate is not supported` |
-| Signing | `SHA256-RSA-PKCS`, current ID `01` key | Pass, 256-byte signature |
+| Signing | `SHA256-RSA-PKCS`, current test key | Pass, 256-byte signature |
 | Verification | OpenSSL `dgst -sha256 -verify` | `Verified OK` |
 | Verification | Python `cryptography` | Pass |
 | CSR | NSS `certutil -R` for an existing on-token key | Pass on the pre-erase key; method unchanged |
@@ -329,14 +237,307 @@ again.
 | Web demo | External signature verification | Pass |
 | Firefox/Chrome registration | NSS module and browser setup | Method prepared; NSS side tested |
 | emBridge enrollment | CA enrollment end-to-end | **Not completed**; `.deb` available |
-| PIN change | User/SO PIN change | Not exercised; see caution below |
+| PIN change | User/SO PIN change | Not exercised; see §6.5 |
+| CKO_DATA storage | 4 × 1 KiB opaque objects (public and private runs) | Pass; exact binary round-trip incl. NUL/`0xFF`, in-place update, replug persistence, delete |
+| CKO_DATA memory | Shared-pool accounting | 4 × 1 KiB consumed 6 KiB in both `CKA_PRIVATE=false` and `true` cases |
+| CKO_DATA access | `CKA_PRIVATE=false` vs `CKA_PRIVATE=true` | Public readable/writable/deletable without login; private requires login (`CKR_USER_NOT_LOGGED_IN` on unauth create) |
+| Keypair storage | RSA-2048 generated with `CKA_TOKEN=true` | 3 KiB consumed (`31744 → 28672`); deletion restored 31744 |
+| Private-only storage | Public `CKA_TOKEN=false`, private `CKA_TOKEN=true` | Pass; public session object vanished on close, private persisted; 2 KiB consumed |
+| Object deletion | Delete temporary keypair objects with authenticated session | Pass; memory restored; irreversible; public/cert not implicitly deleted |
 | Stock OpenSC | `opensc-pkcs11.so`, `pkcs15-tool` | **Not compatible** |
 
 ---
 
-## 5. Working methods
+## 4. Storage Model and Capacity
 
-### 5.0 Set common shell variables
+This section answers the storage questions: what object types exist, whether
+arbitrary data (including CBOR) can be stored, how access control works, what
+things cost, and how to keep only a private key on the token.
+
+### 4.1 Object types: what to use for what
+
+PKCS#11 distinguishes **attributes** (`CKA_*`) from **object classes**
+(`CKO_*`). There is no `CKA_DATA` object class. Data objects have class
+`CKO_DATA` and store their bytes in the `CKA_VALUE` attribute.
+
+| Object class | Purpose | Suitable for arbitrary app data? | Notes |
+| --- | --- | --- | --- |
+| `CKO_DATA` | Opaque application data in `CKA_VALUE` | **Yes — recommended** | Standard data storage; accepts arbitrary bytes, persists with `CKA_TOKEN=true`, updates in place, deletes cleanly. |
+| `CKO_PRIVATE_KEY` | Signing/decryption key | No | Generated on-token; non-exportable; can be deleted with login; deleting it does not delete related objects. |
+| `CKO_PUBLIC_KEY` | Verification/encryption/wrapping | No | Public and exportable; can be a token object or session-only (`CKA_TOKEN=false`). |
+| `CKO_CERTIFICATE` | X.509 certificate | No | Public fixed-format certificate; usually CA-issued or a local test cert; match by `CKA_ID`. |
+| `CKO_SECRET_KEY` | Symmetric keys (snapshot has 1 AES secret key) | No | Use for cryptographic keys, not general blob storage. |
+
+Storage-method choice:
+
+- **`CKO_DATA` is the standard, tested method for opaque data.** Use it for
+  CBOR records, credential metadata, or other application blobs.
+- **Key and certificate objects are not general storage.** Certificates are
+  public and CA-controlled; private keys are non-exportable and meant for
+  cryptographic use.
+- **Do not use the undocumented vendor container filesystem/APDU storage.** The
+  vendor PKCS#11 module is the supported interface, and the card is not PKCS#15.
+
+### 4.2 Storing application data in `CKO_DATA` objects (2026-12-24)
+
+`CKO_DATA` is the PKCS#11 object class for arbitrary application data. Set
+`CKA_CLASS=CKO_DATA` and place the payload bytes in `CKA_VALUE`. This is the
+supported standard way to store opaque records such as CBOR metadata on the
+token.
+
+Minimal object template:
+
+```text
+CKA_CLASS       = CKO_DATA
+CKA_TOKEN       = CK_TRUE      # must be set explicitly for persistence
+CKA_PRIVATE     = CK_TRUE      # recommended; see access control below
+CKA_LABEL       = "record:key" # non-empty
+CKA_APPLICATION = "my-app"     # optional namespace
+CKA_VALUE       = <arbitrary bytes; CBOR and embedded NUL/0xFF are allowed>
+```
+
+- On this vendor module, omitted `CKA_TOKEN` defaults to `false` (session
+  object), so always set `CKA_TOKEN=true` for data that must survive session
+  close/replug.
+- `CKA_OBJECT_ID` is optional and was not required for the tested records.
+- Use one small object per record, with a namespaced `CKA_APPLICATION` and
+  `CKA_LABEL`. Delete or replace old objects to reclaim space.
+
+Test setup for the 2026-12-24 runs:
+
+- Token serial `HS32607160118276`, label `HYP2003`; module
+  `/home/user/playground/pkitowebauthn/pkidevelopment/qrsign-cli/vendor/libcastle_v2.so.1.0.0`.
+- Baseline memory: `totalPublicMemory=63488`, `freePublicMemory=31744`,
+  `totalPrivateMemory=0`, `freePrivateMemory=0`.
+- Baseline objects: 5 certificates, 2 RSA-2048 keypairs, 1 AES secret key, 0
+  `CKO_DATA` objects.
+- Tests used a temporary ctypes probe (`/tmp/opencode/cko_data_probe.py`) and
+  temporary labels; all test objects were deleted afterwards.
+
+Observed behavior:
+
+- **Binary round-trip:** arbitrary bytes, including embedded `0x00` and `0xFF`,
+  round-tripped exactly. CBOR values are therefore fine; no text/UTF-8
+  restriction was observed.
+- **In-place update:** `C_SetAttributeValue` successfully updated `CKA_LABEL`,
+  `CKA_APPLICATION`, and `CKA_VALUE`; updating the value did not require
+  deleting/recreating the object.
+- **Persistence:** both public (`CKA_PRIVATE=false`) and private
+  (`CKA_PRIVATE=true`) objects survived process close, token unplug/replug, and
+  a fresh process; read-back matched and the token serial stayed the same.
+- **Deletion:** `C_DestroyObject` removed the objects cleanly and freed the
+  storage. Deletion is per-object and irreversible.
+- **Storage accounting:** four 1024-byte public objects consumed 6144 bytes
+  (`freePublicMemory` 31744 → 25600); four 1024-byte private objects consumed
+  the same 6144 bytes. `totalPrivateMemory` stayed 0 in both runs, so
+  `CKA_PRIVATE` neither selects a separate private-memory pool nor changes
+  storage cost.
+- **Allocation granularity:** memory reporting is coarse (1 KiB granularity) and
+  can look lagged for a single small object. Budget at least 1 KiB per object
+  and more for metadata; the tested payload was 1024 bytes per object. The
+  maximum `CKA_VALUE` size per object was not measured.
+- **Transactions:** the token provides no transaction or atomic multi-object
+  update. If atomic replacement matters, the application must implement it
+  (for example, a versioned or temporary object plus cleanup).
+
+### 4.3 `CKO_DATA` access control and security
+
+Access observed on this vendor module:
+
+| Operation without login | `CKA_PRIVATE=false` | `CKA_PRIVATE=true` |
+| --- | --- | --- |
+| Find/read object and value | Yes | Object hidden / not found |
+| Create object | Yes | `CKR_USER_NOT_LOGGED_IN` |
+| Modify value/label/application | Yes | Requires user login |
+| Delete object | Yes | No matching object without login |
+
+With user login, private objects can be read, updated, and deleted normally.
+
+Implications:
+
+- **`CKA_PRIVATE=false` is not protected on this module.** Any process that can
+  open a read/write session can create, alter, or delete public data without
+  the PIN. Do not rely on it for integrity or confidentiality.
+- **`CKA_PRIVATE=true` is access control, not encryption.** It hides data from
+  unauthenticated sessions and requires the user PIN, but any logged-in
+  application can read `CKA_VALUE`. If confidentiality from logged-in apps is
+  required, encrypt the payload in the application (preferably using a key held
+  on the token).
+- **Use `CKA_PRIVATE=true` by default** for credential mappings, CBOR metadata,
+  or anything whose tampering matters. Use `CKA_PRIVATE=false` only for
+  non-sensitive, reconstructible public metadata, and assume it can be
+  tampered with.
+- **For a CBOR/credential mapping that must be found before login:** either
+  accept that it is publicly writable/deletable on this module, or store a
+  signed/authenticated copy and verify it after login. Prefer one small object
+  per record.
+
+### 4.4 Memory costs and capacity
+
+All measured objects used the shared public pool (`totalPrivateMemory=0` and
+`freePrivateMemory=0` throughout). Measurements on the 2026-12-24 token:
+
+| Operation or object | `freePublicMemory` change | Measured cost |
+| --- | ---: | ---: |
+| Baseline before tests | `31744` | — |
+| 4 × 1 KiB `CKO_DATA`, `CKA_PRIVATE=false` | `31744 → 25600` | 6144 bytes total (≈1.5 KiB per 1 KiB object) |
+| 4 × 1 KiB `CKO_DATA`, `CKA_PRIVATE=true` | `31744 → 25600` | 6144 bytes total (same as public) |
+| RSA-2048 full keypair (`CKA_TOKEN=true` public + private) | `31744 → 28672` | 3072 bytes (3 KiB) |
+| RSA-2048 private-only key (public `CKA_TOKEN=false`, private `CKA_TOKEN=true`) | `31744 → 29696` | 2048 bytes (2 KiB) |
+| After deleting all test objects | restored to `31744` | Storage reclaimed |
+
+Notes:
+
+- `CKA_PRIVATE` does not change storage cost; it is an access-control attribute.
+- Reporting is coarse at 1 KiB granularity and can look lagged for small objects.
+  A single small object may not visibly change free memory.
+- **Capacity estimate:** at `freePublicMemory=31744`, the linear upper bound is
+  roughly **10 additional RSA-2048 keypairs** (31744 ÷ 3072) or **15
+  private-only RSA-2048 keys** (31744 ÷ 2048), before accounting for new
+  certificates, metadata, allocation rounding, or the existing object set.
+- This is an estimate, **not a guaranteed limit**: exact maximum key-object count
+  was not tested, and the vendor specification only guarantees a minimum of
+  5 × 2048-bit certificate/key sets. Certificates add storage on top of keys.
+
+### 4.5 Private keys: protection, deletion, and private-only storage
+
+#### Protection and exportability
+
+Existing and generated private keys report:
+
+```text
+CKA_SENSITIVE=true
+CKA_ALWAYS_SENSITIVE=true
+CKA_EXTRACTABLE=false
+CKA_NEVER_EXTRACTABLE=true
+CKA_PRIVATE=true
+CKA_TOKEN=true
+```
+
+Generated/on-token keys also report `CKA_LOCAL=true`; inspect pre-existing keys
+individually rather than assuming that flag.
+
+Direct `C_GetAttributeValue(CKA_VALUE)` returns `CKR_ATTRIBUTE_SENSITIVE`.
+Private keys cannot be exported; external private-key import also fails (see
+§4.6). There is no private-key backup; if the token is lost or reset, the key is
+gone.
+
+#### Full keypair storage test (2026-12-24)
+
+A temporary RSA-2048 keypair was generated with explicit attributes
+`CKA_TOKEN=true`, `CKA_PRIVATE=true`, `CKA_SENSITIVE=true`, and
+`CKA_EXTRACTABLE=false` (temporary label `qa-key-20261224-130136`; deleted
+afterwards).
+
+Observed:
+
+- **Full keypair cost:** `freePublicMemory` went `31744 → 28672`, i.e.
+  **3072 bytes (3 KiB)** for one RSA-2048 public + private keypair. A fresh
+  process saw the same `28672`, confirming persistence.
+- **Private-key protection:** the generated private key had
+  `sensitive=true`, `always_sensitive=true`, `extractable=false`,
+  `never_extractable=true`, `local=true`, `private=true`, `token=true`. Direct
+  `C_GetAttributeValue(CKA_VALUE)` returned `CKR_ATTRIBUTE_SENSITIVE`.
+- **Public key:** RSA-2048, `token=true`, usable for encrypt/verify/wrap;
+  exportable as a normal public key.
+- **Deletion:** deleting the public and private objects separately with an
+  authenticated session returned `CKR_OK`; memory returned to `31744` and the
+  object counts returned to baseline. Deletion is irreversible. Deleting one
+  object does not implicitly delete the matching public key or certificate;
+  each object must be deleted explicitly.
+- **Cleanup verification:** after deletion there were 5 certificates, 2 public
+  keys, 2 private keys, 0 data objects, and no `qa-key-*` labels remaining.
+
+#### Storing only the private key
+
+A second temporary private-only key was generated with:
+
+```text
+public  template: CKA_TOKEN = false
+private template: CKA_TOKEN = true
+```
+
+Result:
+
+- In the generating session, the public key was present as a **session object**
+  (handle had the session-object high bit; 2048-bit modulus readable, modulus
+  length 256 bytes, SHA-256 computed), while the private key was a persistent
+  token object.
+- After closing that session, a fresh process saw `public_key_count=0` and
+  `private_key_count=1`.
+- Storage consumed was `31744 → 29696`, i.e. **2048 bytes (2 KiB)** for the
+  private key alone, versus 3072 bytes for a full keypair.
+- The persisted private key kept `sensitive`, `always_sensitive`,
+  `extractable=false`, `never_extractable=true`, `private=true`.
+- Deleting the private key restored memory to `31744`.
+
+Caveats:
+
+- The vendor reported `CKA_TOKEN=true` when reading the in-session public key
+  attributes even though the public template requested `false`. The session
+  handle high bit and its disappearance after session close confirm it was not
+  persisted; verify persistence by closing/reopening a session rather than
+  trusting that attribute read.
+- Because the public key is session-only, export/use it **during the generation
+  session** (for a CSR, public-key file, or external record). Once the session
+  closes, it is gone while the private key remains.
+- This is useful when the public key is stored externally or in a certificate;
+  the token alone then holds only the non-exportable private key.
+
+### 4.6 Why external private keys and P12 files cannot be imported
+
+This was one of the most important findings.
+
+**What was tried:**
+
+- A valid software-generated private key: `mykey.pem`
+- Valid P12 bundles:
+  - `mycertificate.p12`
+  - `mycertificate-legacy.p12`
+  - `mycertificate-new.p12`
+- OEM HyperPKI Manager import
+- Direct `pkcs11-tool` private-key import
+
+**Results:**
+
+Direct private-key import:
+
+```text
+C_CreateObject failed: rv = CKR_TEMPLATE_INCONSISTENT (0xd1)
+```
+
+OEM application:
+
+```text
+status 4
+5030 = Certificate is not supported.
+```
+
+Certificate-only import:
+
+```text
+Success (temporary certificate ID 99; deleted afterwards)
+```
+
+**Interpretation:**
+
+- The P12 files are valid and their password was accepted.
+- The token intentionally rejects externally generated private keys.
+- The token supports **on-token key generation** only.
+- A certificate without a matching private key can be imported, but it cannot
+  sign.
+- Any existing software key/P12 must be replaced by a new key generated on the
+  token and a new CA-issued certificate for that new public key.
+- The `.crt` files (`mycert.crt`, `mycert-new.crt`) are public certificates and
+  can be imported, but they only work if their public key matches an existing
+  on-token private key. The software certificates listed in §10 do not match
+  the token keys and are not usable for token signing.
+
+---
+
+## 5. PKI Workflows
+
+### 5.1 Set common shell variables
 
 ```bash
 export MOD=/usr/lib/libcastle_v2.so.1.0.0
@@ -352,9 +553,7 @@ export MOD=/home/user/playground/pki/token-sign-web/vendor/libcastle_v2.so.1.0.0
 Never loop over PIN guesses. Every wrong PIN consumes a retry; repeated failures
 can lock the token.
 
----
-
-### 5.1 Inspect the token
+### 5.2 Inspect the token and list objects
 
 ```bash
 pkcs11-tool --module "$MOD" -I
@@ -362,7 +561,7 @@ pkcs11-tool --module "$MOD" -L
 pkcs11-tool --module "$MOD" -M
 ```
 
-Expected current token:
+Expected token in the 2026-11-05 snapshot:
 
 ```text
 token label        : HYP2003
@@ -373,9 +572,9 @@ flags              : login required, rng, SO PIN to be changed,
                      user PIN to be changed
 ```
 
----
-
-### 5.2 List objects and IDs
+The 2026-12-24 storage-test token reported serial `HS32607160118276`; always
+verify the serial with `pkcs11-tool -L` or a token-info call before using a
+test script.
 
 Using the app helper:
 
@@ -393,10 +592,8 @@ pkcs11-tool --module "$MOD" --login --pin "$TOKEN_PIN" -O --type privkey
 pkcs11-tool --module "$MOD" --login --pin "$TOKEN_PIN" -O --type pubkey
 ```
 
-`pkcs11-tool` displays CKA_ID values as colon-separated hex. NSS `certutil`
+`pkcs11-tool` displays `CKA_ID` values as colon-separated hex. NSS `certutil`
 displays the same IDs as lowercase hex without colons.
-
----
 
 ### 5.3 Generate a new private/public keypair on the token
 
@@ -404,9 +601,10 @@ A keypair generated on the token creates both a public key and a private key.
 The private key is non-exportable. **The public key is exportable** and is what
 the CA needs (usually inside a CSR).
 
-Choose a new, unused CKA_ID. The current token uses only `01`. For a simple
-test, `20` works. For a production process, use a random 20-byte ID or the ID
-assigned by your CA/enrollment tool.
+Choose a new, unused `CKA_ID`. The examples below use `ID=01` from the
+2026-11-05 snapshot; check the current inventory first. For a production process,
+use a random 20-byte ID or the ID assigned by your CA/enrollment tool. To keep
+only the private key on the token, see §4.5.
 
 #### Method A — `pkcs11-tool` (tested)
 
@@ -449,7 +647,7 @@ Public Key Object; RSA 2048 bits
 
 The temporary test key was deleted afterwards.
 
-#### Method B — `python-pkcs11` through uv (tested)
+#### Method B — `python-pkcs11` through `uv` (tested)
 
 Run from the app folder:
 
@@ -498,12 +696,10 @@ The temporary objects were deleted afterwards.
 - The token only generates keys on-device. There is no supported path to import
   an external private key.
 - Generating a keypair alone does **not** create a certificate. The web demo
-  needs a certificate object with the same CKA_ID before it can verify a
-  signature. For real DSC, the CA enrollment tool creates/installs that
+  needs a certificate object with the same `CKA_ID` before it can verify a
+  signature. For a real DSC, the CA enrollment tool creates/installs that
   certificate. For local testing, you need a self-signed certificate created by
   a PKCS#11-aware tool or the existing test certificate.
-
----
 
 ### 5.4 Create a CSR for the on-token public key
 
@@ -540,7 +736,7 @@ chmod 600 /tmp/opencode/nsspin
 certutil -K -d sql:"$NSSDB" -h HYP2003 -f /tmp/opencode/nsspin
 ```
 
-Observed before the erase (the current token only has ID `01`):
+Observed before the erase (the 2026-11-05 snapshot had ID `01`):
 
 ```text
 < 0> rsa      01                                         DSC Local Test
@@ -548,8 +744,10 @@ Observed before the erase (the current token only has ID `01`):
 < 2> rsa      f25e9b7bf4879d055b386d0061671e982702e762   HYP2003:DSC Local Test
 ```
 
-Create a CSR for an **existing** token key. The current key ID is `01`; the
-example below shows the pre-erase `f25e...` ID:
+Create a CSR for an **existing** token key. The example below uses `01` (the
+2026-11-05 snapshot test identity); substitute the ID returned by
+`certutil -K` for the current token. The pre-erase list above also shows the old
+`f25e...` ID:
 
 ```bash
 certutil -R -d sql:"$NSSDB" -h HYP2003 \
@@ -568,7 +766,7 @@ Verify the CSR:
 openssl req -in dsc.csr -noout -subject -verify
 ```
 
-Observed:
+Observed in an earlier test:
 
 ```text
 Certificate request self-signature verify OK
@@ -581,13 +779,13 @@ Notes:
 - `-k rsa` (without an ID) asks NSS to generate a new RSA keypair instead.
 - `-a` writes ASCII/PEM. Without `-a`, `certutil` writes binary DER.
 - If a CA portal insists on DER:
+
   ```bash
   openssl req -in dsc.csr -outform DER -out dsc.csr.der
   ```
+
 - The NSS database in `/tmp` is temporary and may disappear after a reboot.
   Recreate it with the commands above if needed.
-
----
 
 ### 5.5 Import the CA-issued certificate onto the token
 
@@ -622,11 +820,11 @@ openssl x509 -inform DER -in dsc-readback.der -noout -subject -issuer -dates
 Important:
 
 - The certificate’s public key must match the on-token private key.
-- The certificate CKA_ID must equal the private key CKA_ID.
+- The certificate `CKA_ID` must equal the private key `CKA_ID`.
 - Import the **leaf** certificate to the token. The issuing CA chain normally
   belongs in the OS/app trust store, not necessarily on the token.
 - If a certificate with that ID already exists, delete the old certificate
-  object first (see §5.8).
+  object first (see §5.7).
 - After changing the certificate or key ID, restart the web demo so it reloads
   and re-caches the certificate.
 
@@ -645,8 +843,6 @@ middleware, and smart-card signing tools associate the certificate with the
 non-exportable private key. The CA certificate chain is separate and is used
 for trust/path building.
 
----
-
 ### 5.6 Sign and verify
 
 #### With `pkcs11-tool` and OpenSSL (tested)
@@ -663,8 +859,7 @@ pkcs11-tool --module "$MOD" \
   --input-file msg.txt \
   --output-file sig.bin
 
-pkcs11-tool --module "$MOD" \
-  --read-object --type cert --id "$ID" \
+pkcs11-tool --module "$MOD" --read-object --type cert --id "$ID" \
   --output-file cert.der
 
 openssl x509 -inform DER -in cert.der -pubkey -noout > pub.pem
@@ -682,11 +877,73 @@ The signature is 256 bytes for the RSA-2048 key.
 #### With the web app (tested)
 
 The web app signs the exact UTF-8 bytes of the statement and verifies the
-signature against the token certificate before returning it.
+signature against the token certificate before returning it. See §6.1.
+
+### 5.7 Delete objects
+
+Deletion is irreversible. Use it only for test/orphan objects.
+
+```bash
+# Private key
+pkcs11-tool --module "$MOD" --login --pin "$TOKEN_PIN" \
+  --delete-object --type privkey --id "$ID"
+
+# Public key
+pkcs11-tool --module "$MOD" --login --pin "$TOKEN_PIN" \
+  --delete-object --type pubkey --id "$ID"
+
+# Certificate
+pkcs11-tool --module "$MOD" --login --pin "$TOKEN_PIN" \
+  --delete-object --type cert --id "$ID"
+```
+
+- Tested with temporary keypairs ID 98 and 99; both public and private objects
+  were removed cleanly.
+- The 2026-12-24 tests also verified that deletion returns freed storage to the
+  shared pool; see §4.4–§4.5.
+- Deleting one object does not automatically remove the matching public key or
+  certificate; each object must be deleted explicitly.
+- `CKO_DATA` objects are deleted with `C_DestroyObject` after login;
+  `CKO_DATA` create/read/update/delete behavior was tested with the probe script
+  described in §4.2.
+
+> The keypair and certificate under ID `01` from the 2026-11-05 snapshot were
+> the active local demo identity. Do not delete active production identities
+> unless you intend to generate and enroll a new key. The old `42:4d...` and
+> `f2:5e...` objects no longer exist after the OpenSC erase.
+
+### 5.8 Real DSC lifecycle
+
+A legally valid DSC needs a CA-issued certificate. The correct flow is:
+
+1. **Generate a new keypair on the token.**
+   - Use the CA enrollment client’s “generate key on token” option, or
+   - use `pkcs11-tool`/`python-pkcs11` and then create a CSR for the existing
+     key.
+2. **Create a CSR.**
+   - Preferred: the CA enrollment client creates it on the token.
+   - Manual: NSS `certutil -R` for the existing key ID (tested).
+3. **Submit the CSR + KYC to the CA.**
+   - The CA receives the public key/CSR and identity documents.
+   - The private key is never sent.
+4. **Receive the CA-issued leaf certificate and chain.**
+5. **Import the leaf certificate onto the token** under the same `CKA_ID` as the
+   private key.
+6. **Install the CA chain in the OS/application trust store** as required.
+7. **Update the application** to use the new key/cert IDs.
+8. **Verify** a signature with the token certificate.
+9. **Change the default SO/user PINs** before production use.
+10. **Record the certificate serial/fingerprint** and keep the public
+    certificate/CSR for audit. There is no private-key backup.
+
+The CA does not need the token, and it does not need the private key. It needs
+the public key (normally in a CSR) plus the required identity/KYC information.
 
 ---
 
-### 5.7 Web demo (`token-sign-web/`)
+## 6. Integrations
+
+### 6.1 Web demo (`token-sign-web/`)
 
 The app is a local Python HTTP server plus a browser UI.
 
@@ -708,7 +965,8 @@ Open:
 http://127.0.0.1:8000/
 ```
 
-Current app defaults:
+Defaults used in the tested demo (ID `01` was the 2026-11-05 local test
+identity; update for another identity):
 
 ```text
 Token label: HYP2003
@@ -771,37 +1029,7 @@ Security behavior:
 - The demo signs raw text without timestamp/canonicalization. A production
   format should define a canonical payload.
 
----
-
-### 5.8 Delete objects
-
-Deletion is irreversible. Use it only for test/orphan objects.
-
-```bash
-# Private key
-pkcs11-tool --module "$MOD" --login --pin "$TOKEN_PIN" \
-  --delete-object --type privkey --id "$ID"
-
-# Public key
-pkcs11-tool --module "$MOD" --login --pin "$TOKEN_PIN" \
-  --delete-object --type pubkey --id "$ID"
-
-# Certificate
-pkcs11-tool --module "$MOD" --login --pin "$TOKEN_PIN" \
-  --delete-object --type cert --id "$ID"
-```
-
-Tested with temporary keypairs ID 98 and 99; both public and private objects
-were removed cleanly.
-
-> The current keypair and certificate under ID `01` are the active local demo
-> identity. Do not delete them unless you intend to generate and enroll a new
-> key. The old `42:4d...` and `f2:5e...` objects no longer exist after the
-> OpenSC erase.
-
----
-
-### 5.9 NSS, Firefox, and Chrome
+### 6.2 NSS, Firefox, and Chrome
 
 #### NSS database
 
@@ -838,9 +1066,7 @@ cd /home/user/playground/pki/hyp2003
 
 This creates `~/.pki/nssdb` if needed and registers the module with `modutil`.
 
----
-
-### 5.10 SSH and Git
+### 6.3 SSH and Git
 
 List the token’s public keys:
 
@@ -848,8 +1074,8 @@ List the token’s public keys:
 ssh-keygen -D /usr/lib/libcastle_v2.so.1.0.0
 ```
 
-The current token returns one `ssh-rsa` line, labelled `Test User`, with modulus
-starting `c4acd151...`.
+In the 2026-11-05 snapshot, the token returned one `ssh-rsa` line labelled
+`Test User`, with modulus starting `c4acd151...`.
 
 Use the token as an SSH key agent:
 
@@ -866,9 +1092,7 @@ the PIN.
 This is separate from the DSC/signing use case but uses the same PKCS#11 key
 material.
 
----
-
-### 5.11 eMudhra emBridge
+### 6.4 eMudhra emBridge
 
 The eMudhra enrollment client is present at:
 
@@ -889,16 +1113,13 @@ It can also be pointed explicitly:
 export EMBRIDGE_PKCS11_MODULE_PATH=/usr/lib/libcastle_v2.so.1.0.0
 ```
 
-The token currently contains only one local test keypair and its self-signed certificate.
 **End-to-end emBridge enrollment was not completed.** For a real DSC, use the
 enrollment client with “generate key on token”, complete KYC, and install the
 CA-issued certificate.
 
----
+### 6.5 PIN changes (not exercised)
 
-### 5.12 PIN changes (not exercised)
-
-The token flags currently say both the SO PIN and user PIN should be changed.
+The 2026-11-05 token flags said both the SO PIN and user PIN should be changed.
 The standard PKCS#11 commands are shown below, but **PIN change was not
 exercised in this work**. Prefer the vendor HyperPKI Manager for production PIN
 changes.
@@ -927,106 +1148,205 @@ Caution:
 
 ---
 
-## 6. Private-key / P12 import limitation
+## 7. Recovery and Token History
 
-This was one of the most important findings.
+### 7.1 Accidental OpenSC erase and low-level recovery (2026-11-05)
 
-### What was tried
-
-- A valid software-generated private key: `mykey.pem`
-- Valid P12 bundles:
-  - `mycertificate.p12`
-  - `mycertificate-legacy.p12`
-  - `mycertificate-new.p12`
-- OEM HyperPKI Manager import
-- Direct `pkcs11-tool` private-key import
-
-### Results
-
-Direct private-key import:
+**What happened:** an OpenSC operation (`pkcs15-init -E -T`, `epass2003` driver)
+deleted the token’s master file (MF). Stock OpenSC does not understand the
+Feitian container filesystem, so afterwards the vendor module could not read the
+token:
 
 ```text
-C_CreateObject failed: rv = CKR_TEMPLATE_INCONSISTENT (0xd1)
+C_GetTokenInfo() failed: rv = CKR_GENERAL_ERROR
 ```
 
-OEM application:
+`C_InitToken` also failed with `CKR_GENERAL_ERROR (0x5)` because it calls
+`Slot::CheckUpdate()` first, which fails with the internal vendor error
+`0x80100026` before any PIN is checked. Repeated PIN attempts were therefore
+neither necessary nor attempted.
+
+**Recovery path:** the vendor library exports `E_GetAuxFunctionList`, whose
+returned table contains `E_LowLevelPKIInitToken` at byte offset `+0x02`. That
+function calls `Slot::LowLevelPKIInit()` → `CToken2003::LowLevelPKIInit()` →
+`CToken2003::PkiInit()`, which recreates the MF, ADF, PIN files, and token-info
+record without going through `Slot::CheckUpdate()`.
+
+The recovery input structure (`_AUX_INIT_TOKEN_LOWLEVL_PKI`) has this layout:
 
 ```text
-status 4
-5030 = Certificate is not supported.
++0x02  char*   token label
++0x12  char*   SO PIN
++0x1a  char*   user PIN
++0x22  uint8   SO PIN max tries
++0x23  uint8   user PIN max tries
++0x3f  uint64  extra token-info qword
 ```
 
-Certificate-only import:
+The recovery call used slot `1`, label `HYP2003`, and the existing test PINs
+`12345678`/`12345678` with 10 tries. It returned `0x0`, after which
+`C_GetTokenInfo` also returned `0x0`. No PIN was guessed.
+
+The working probe is kept at
+`/home/user/playground/pki/hyp2003/recover-lowlevel.py`. The important part is
+that it calls the auxiliary table entry directly, not `C_InitToken`. The script
+checks `C_GetTokenInfo` first and refuses to run on a healthy token unless
+`--force` is given, because reinitializing a working token destroys its objects.
+
+> Do **not** run `pkcs15-init`, `opensc-tool`, or any other OpenSC write/reset
+> command against this token. OpenSC’s `epass2003` erase path is destructive and
+> is not compatible with the vendor container filesystem. Use only the vendor
+> module for normal operation.
+
+After recovery, a fresh RSA-2048 keypair was generated on-token:
+
+```bash
+pkcs11-tool --module "$MOD" --login --pin "$TOKEN_PIN" \
+  --keypairgen --key-type rsa:2048 --id 01 \
+  --label "Test User" --usage-sign
+```
+
+The private key reports `sensitive, always sensitive, never extractable,
+local`. A local self-signed test certificate was then installed under the same
+`CKA_ID` for the web demo. It is not a DSC.
+
+### 7.2 Historical state before the factory reset
+
+Before the token was reset, it presented different content and a different
+label. This is kept because it explains the old files and the expired DSC.
+
+| Item | Old state |
+| --- | --- |
+| Token label | `Novel Digital India 95000 96111` |
+| Serial | `2A2602248016801C` (same hardware) |
+| Contents | eMudhra Class 3 Individual DSC |
+| Subject | `CN=PRAVEEN JAHAGIRDAR, O=PERSONAL, C=IN` |
+| Chain | leaf → e-Mudhra Sub CA for Class 3 Individual 2014 → e-Mudhra CA 2014 → CCA India 2014 |
+| Validity | 2021-12-07 → 2023-12-07 (**expired**) |
+| Old leaf key ID | `{f8549bad-c7de-4095-8224-4143127f5991}\0` encoded as a 40-byte ASCII/NUL `CKA_ID` |
+| Old OpenSC status | Did not work; card is not PKCS#15 |
+| Old vendor module | `libcastle_v2.so.1.0.0` worked |
+
+The old eMudhra DSC was already expired when tested, so portals and TLS client
+auth would reject it even though the cryptographic signing operation worked. The
+later factory reset erased that old content and created an intermediate
+`HYP2003` test state. An accidental OpenSC erase then removed the vendor master
+file; the token was recovered on 2026-11-05 with the vendor low-level
+initialization path described in §7.1. The old eMudhra private key is not
+recoverable from the token; reissue/renewal is required if that DSC is needed
+again.
+
+> `hyp2003/test-sign.sh` defaulted to the 2026-11-05 test key/certificate ID
+> `01`. Run it with the current PIN:
+>
+> ```bash
+> TOKEN_PIN=... ./hyp2003/test-sign.sh
+> ```
+
+### 7.3 2026-11-05 recovery snapshot details (`Test User` / `Local Test`)
+
+This identity is the source of the `ID=01` examples in §5. It is a local test
+identity, not a legally valid DSC.
+
+| CKA_ID | Label | Objects | Certificate? | Status |
+| --- | --- | --- | --- | --- |
+| `01` | `Test User` (key); `Local Test (not a DSC)` (cert) | RSA-2048 public + private + X.509 cert | Yes | **Local demo key/cert** |
+
+Private-key attributes:
 
 ```text
-Success (temporary certificate ID 99; deleted afterwards)
+Usage:  decrypt, sign, signRecover, unwrap
+Access: sensitive, always sensitive, never extractable, local
 ```
 
-### Interpretation
+Direct `C_GetAttributeValue(CKA_VALUE)` on the private key is refused with
+`CKR_ATTRIBUTE_SENSITIVE`. The boolean attributes confirm
+`CKA_SENSITIVE=True`, `CKA_EXTRACTABLE=False`, `CKA_ALWAYS_SENSITIVE=True`, and
+`CKA_NEVER_EXTRACTABLE=True`.
 
-- The P12 files are valid and their password was accepted.
-- The token intentionally rejects externally generated private keys.
-- The token supports **on-token key generation** only.
-- A certificate without a matching private key can be imported, but it cannot
-  sign.
-- Any existing software key/P12 must be replaced by a new key generated on the
-  token and a new CA-issued certificate for that new public key.
-
-Files that cannot be moved into the token as private keys:
+Public-key attributes:
 
 ```text
-/home/user/playground/pki/mykey.pem
-/home/user/playground/pki/mycertificate.p12
-/home/user/playground/pki/mycertificate-legacy.p12
-/home/user/playground/pki/mycertificate-new.p12
+Usage:  encrypt, verify, verifyRecover, wrap
+Access: local
 ```
 
-The `.crt` files (`mycert.crt`, `mycert-new.crt`) are public certificates and can
-be imported, but they will only work if their public key matches an existing
-on-token private key. These software certificates do not match the token keys
-and are not usable for token signing.
+The active key modulus started with:
+
+```text
+c4acd15108a61dea905050bac06be041a846efaed7dbfde25f16a00637739314...
+```
+
+Certificate details:
+
+```text
+Subject:      CN=Test User, O=Local Test, C=IN
+Issuer:       CN=Test User, O=Local Test, C=IN
+Serial:       1CE04973E6C6CEB82B71A34781F03E5225CFD65C
+Not before:   2026-11-05T06:02:36+00:00
+Not after:    2027-11-05T06:03:36+00:00
+Key:          RSA 2048-bit
+Signature:    sha256WithRSAEncryption
+SHA-256:      96:B1:EE:86:CC:26:16:A2:F2:23:8D:7A:12:F0:BB:37:7B:54:07:8B:2A:96:76:08:48:BA:0C:DD:77:4B:FC:FF
+Basic constraints: CA:FALSE (critical)
+Key usage:         digitalSignature, nonRepudiation, keyEncipherment (critical)
+Extended key usage: clientAuth, emailProtection
+Self-signed:       yes
+Certificate signature: valid, made by the on-token private key
+```
+
+> The key and certificate use different labels but the **same CKA_ID** (`01`).
+> Use the **CKA_ID** to match a certificate with its private key. The old
+> `f2:5e...`, `42:4d...`, and earlier `01` objects were destroyed by the erase
+> and no longer exist.
 
 ---
 
-## 7. Real DSC lifecycle
+## 8. Security and Operational Notes
 
-A legally valid DSC needs a CA-issued certificate. The correct flow is:
+### Private keys and certificates
 
-1. **Generate a new keypair on the token.**
-   - Use the CA enrollment client’s “generate key on token” option, or
-   - use `pkcs11-tool`/`python-pkcs11` and then create a CSR for the existing
-     key.
-2. **Create a CSR.**
-   - Preferred: the CA enrollment client creates it on the token.
-   - Manual: NSS `certutil -R` for the existing key ID (tested).
-3. **Submit the CSR + KYC to the CA.**
-   - The CA receives the public key/CSR and identity documents.
-   - The private key is never sent.
-4. **Receive the CA-issued leaf certificate and chain.**
-5. **Import the leaf certificate onto the token** under the same CKA_ID as the
-   private key.
-6. **Install the CA chain in the OS/application trust store** as required.
-7. **Update the application** to use the new key/cert IDs.
-8. **Verify** a signature with the token certificate.
-9. **Change the default SO/user PINs** before production use.
-10. **Record the certificate serial/fingerprint** and keep the public
-    certificate/CSR for audit. There is no private-key backup.
-
-The CA does not need the token, and it does not need the private key. It needs
-the public key (normally in a CSR) plus the required identity/KYC information.
-
----
-
-## 8. Security and operational notes
-
-- **Private key is non-exportable.** `CKA_SENSITIVE`, `CKA_ALWAYS_SENSITIVE`,
-  `CKA_EXTRACTABLE=false`, `CKA_NEVER_EXTRACTABLE` are set.
+- **Private keys are non-exportable.** `CKA_SENSITIVE`,
+  `CKA_ALWAYS_SENSITIVE`, `CKA_EXTRACTABLE=false`, and
+  `CKA_NEVER_EXTRACTABLE` are set; `CKA_VALUE` reads return
+  `CKR_ATTRIBUTE_SENSITIVE`.
 - **No private-key backup.** If the token is lost or destroyed, the key is gone.
+- **Deletion is irreversible and per-object.** Authenticated deletion is
+  supported, but deleting a private key does not delete its public key or
+  certificate; deleting any object frees its storage in the shared pool.
+- **Local test certificate from the 2026-11-05 snapshot is self-signed.** It is
+  not trusted and has no DSC policy extensions. Always verify the certificate
+  currently on the token before relying on it.
+- **Do not import random P12s.** The token rejects external private keys by
+  design; certificate-only imports are possible but only useful with a matching
+  token key.
+
+### Storing data in `CKO_DATA`
+
+- **Always set `CKA_TOKEN=true` explicitly for persistent `CKO_DATA`.** Omitted
+  `CKA_TOKEN` creates a session object on this module, which disappears when the
+  session closes.
+- **`CKA_PRIVATE=false` `CKO_DATA` is publicly writable on this module.** Any
+  unauthenticated RW session can read, create, modify, and delete such objects.
+  Use `CKA_PRIVATE=true` for sensitive or integrity-sensitive metadata. See
+  §4.3.
+- **`CKA_PRIVATE=true` is access control, not encryption.** Any logged-in
+  application can read `CKA_VALUE`; encrypt or authenticate payloads in the
+  application if that matters.
+- **Do not assume integrity for public metadata.** If data must be found before
+  login, treat it as untrusted/tamperable, or store a signed/authenticated copy.
+- **For private-only key storage, export the public key during generation.**
+  With public `CKA_TOKEN=false`, the public key is session-only and disappears
+  when that session closes. See §4.5.
+- **Plan for shared storage.** All objects share the public pool
+  (`totalPrivateMemory=0`); allow for 1 KiB allocation granularity and extra
+  certificate usage.
+
+### PINs, host, and operations
+
 - **PIN lockout is real.** Do not loop wrong PINs. The app and scripts do not
   auto-retry.
-- **Current test certificate is self-signed.** It is not trusted and has no DSC
-  policy extensions.
-- **Default test PINs are still in use.** Change both SO and user PINs before
+- **Default test PINs may still be in use.** Change both SO and user PINs before
   production.
 - **Local server only.** The web demo binds to `127.0.0.1`; do not expose it
   publicly.
@@ -1038,10 +1358,7 @@ the public key (normally in a CSR) plus the required identity/KYC information.
   cannot be restored from the token.
 - **Never use OpenSC write/erase commands on this token.** `pkcs15-init -E -T`
   with the `epass2003` driver deleted the vendor master file and required the
-  low-level vendor recovery in §2.5.
-- **Do not import random P12s.** The token rejects external private keys by
-  design; certificate-only imports are possible but only useful with a matching
-  token key.
+  low-level vendor recovery in §7.1.
 
 ---
 
@@ -1050,7 +1367,7 @@ the public key (normally in a CSR) plus the required identity/KYC information.
 | Symptom | Likely cause | Action |
 | --- | --- | --- |
 | `no token` / `CKR_TOKEN_NOT_PRESENT` | Token not inserted, USB permission, `pcscd` conflict | Reinsert, check `lsusb`, stop `pcscd`, check udev access |
-| `C_GetTokenInfo() failed: CKR_GENERAL_ERROR` after an OpenSC erase | Vendor MF/file system was deleted | Do not guess PINs; recover with the vendor `E_LowLevelPKIInitToken` path in §2.5 |
+| `C_GetTokenInfo() failed: CKR_GENERAL_ERROR` after an OpenSC erase | Vendor MF/file system was deleted | Do not guess PINs; recover with the vendor `E_LowLevelPKIInitToken` path in §7.1 |
 | `C_InitToken` returns `CKR_GENERAL_ERROR` with internal `0x80100026` | `Slot::CheckUpdate()` fails before PIN verification | Same recovery path; the PIN is not the problem |
 | Token label not found | Wrong label | `pkcs11-tool -L`; use `--token-label` |
 | `CKR_PIN_INCORRECT` | Wrong PIN | Stop. Verify PIN; do not guess repeatedly |
@@ -1059,24 +1376,30 @@ the public key (normally in a CSR) plus the required identity/KYC information.
 | OEM `5030 = Certificate is not supported` | P12 contains external private key | Not supported; re-enroll on token |
 | Certificate not found | Cert ID mismatch or no cert imported | List certs; import matching cert |
 | `NoSuchKey` / key handle invalid | Wrong key ID | `list_objects.py` or `pkcs11-tool -O` |
-| Signature verification fails | Cert does not match private key | Match CKA_IDs; check public modulus |
+| Signature verification fails | Cert does not match private key | Match `CKA_ID`s; check public modulus |
 | Web app shows old cert | Certificate cache | Restart the app |
 | `opensc-pkcs11.so` sees no useful objects | Card is not PKCS#15 | Use `libcastle_v2.so.1.0.0` |
 | eMudhra client cannot find token | Provider path/module mismatch | Set `EMBRIDGE_PKCS11_MODULE_PATH` |
 | `certutil -R` cannot use key | Wrong `-k` value | Use ID from `certutil -K` or `-k rsa` for new key |
 | NSS database gone after reboot | It was under `/tmp` | Recreate `/tmp/opencode/nssdb` |
 | Web app port in use | Another process on 8000 | `uv run python app.py --port 9000` |
+| `CKO_DATA` disappears after session close | `CKA_TOKEN` omitted/false | Create with `CKA_TOKEN=true`; verify from a fresh session |
+| Public `CKO_DATA` visible or writable without PIN | `CKA_PRIVATE=false` by design on this module | Use `CKA_PRIVATE=true` for sensitive/integrity-sensitive data |
+| Creating private data returns `CKR_USER_NOT_LOGGED_IN` | User not logged in | Open session with user PIN |
+| `CKA_VALUE` read on private key returns `CKR_ATTRIBUTE_SENSITIVE` | Key is non-exportable by design | Expected; use the key via PKCS#11 operations |
+| Public key from private-only keypair missing in a new session | Public template had `CKA_TOKEN=false` | Export/use public key during generation session; only private key persists |
 
 ---
 
-## 10. Files and artifacts
+## 10. Files and Artifacts
 
-### Token / driver
+### Token and driver
 
 ```text
 /usr/lib/libcastle_v2.so.1.0.0
 /home/user/playground/pki/hyp2003/libcastle_v2.so.1.0.0
 /home/user/playground/pki/token-sign-web/vendor/libcastle_v2.so.1.0.0
+/home/user/playground/pkitowebauthn/pkidevelopment/qrsign-cli/vendor/libcastle_v2.so.1.0.0  # 2026-12-24 storage tests
 /home/user/playground/pki/hyp2003/vendor-readme.txt
 /home/user/playground/pki/hyp2003/install.sh
 /home/user/playground/pki/hyp2003/test-sign.sh
@@ -1115,13 +1438,14 @@ the public key (normally in a CSR) plus the required identity/KYC information.
 ### Recovery and test artifacts
 
 ```text
-/home/user/playground/pki/erase.log              # OpenSC erase log
-/home/user/playground/pki/hyp2003/recover-lowlevel.py  # working vendor recovery probe
-/home/user/playground/pki/hyp2003/make-local-cert.py    # local test cert generator
-/home/user/playground/pki/local-test-cert.der    # installed local test cert
-/home/user/playground/pki/local-test-cert.pem    # PEM copy of the same cert
-/tmp/opencode/nssdb                              # NSS test database
-/tmp/opencode/token-sign-web.log                 # earlier server log
+/home/user/playground/pki/erase.log                       # OpenSC erase log
+/home/user/playground/pki/hyp2003/recover-lowlevel.py     # working vendor recovery probe
+/home/user/playground/pki/hyp2003/make-local-cert.py      # local test cert generator
+/home/user/playground/pki/local-test-cert.der             # installed local test cert
+/home/user/playground/pki/local-test-cert.pem             # PEM copy of the same cert
+/tmp/opencode/nssdb                                        # NSS test database
+/tmp/opencode/token-sign-web.log                           # earlier server log
+/tmp/opencode/cko_data_probe.py                            # temporary CKO_DATA/key storage probe (2026-12-24)
 ```
 
 `/tmp/opencode` is temporary; do not rely on it across reboots.
@@ -1134,24 +1458,35 @@ the public key (normally in a CSR) plus the required identity/KYC information.
 
 ---
 
-## 11. Recommended next steps
+## 11. Recommended Next Steps
 
-1. Change the default user PIN and SO PIN.
-2. Decide whether the current local test key `01` (`Test User`) is sufficient
-   for more testing. If yes, keep using it.
-3. For a real DSC:
+1. **Change the default user PIN and SO PIN.**
+2. **Confirm the current token inventory.** The 2026-11-05 snapshot had local
+   test key `01` (`Test User`); the 2026-12-24 storage snapshot has 5
+   certificates, 2 RSA-2048 keypairs, and 1 AES secret key. Decide which
+   identities are needed before deleting anything.
+3. **For a real DSC:**
    - Generate a fresh keypair on the token.
    - Create a CSR for that key.
    - Complete CA KYC/enrollment with eMudhra emBridge or the CA’s process.
-   - Import the CA-issued leaf certificate under the same CKA_ID.
+   - Import the CA-issued leaf certificate under the same `CKA_ID`.
    - Update `token-sign-web` `--key-id` and `--cert-id`.
    - Verify with `smoke_test.py`.
-4. Keep a copy of the public certificate and CSR. Do not expect any private-key
+4. **Keep a copy of the public certificate and CSR.** Do not expect private-key
    export or backup.
-5. Do not use the self-signed `Local Test (not a DSC)` certificate for legal
-   signing or production authentication.
-6. Never use OpenSC `pkcs15-init`/`opensc-tool` write or erase commands on this
-   token; use only the vendor module.
+5. **Do not use the self-signed `Local Test (not a DSC)` certificate for legal
+   signing or production authentication.**
+6. **Never use OpenSC `pkcs15-init`/`opensc-tool` write or erase commands** on
+   this token; use only the vendor module.
+7. **For CBOR/metadata storage:** use `CKO_DATA` with `CKA_TOKEN=true` and
+   default `CKA_PRIVATE=true`; account for 1 KiB allocation granularity. Do not
+   put integrity-sensitive data in a public (`CKA_PRIVATE=false`) object.
+8. **Consider adding `CKO_DATA` list/read/write/delete support** to the CLI/app
+   (none existed during the 2026-12-24 tests), with safe defaults
+   (`CKA_TOKEN=true`, `CKA_PRIVATE=true`).
+9. **For credential keys whose public key is stored externally/in a
+   certificate:** generate with public `CKA_TOKEN=false` and private
+   `CKA_TOKEN=true`, and export the public key during the generation session.
 
 ---
 
@@ -1162,10 +1497,16 @@ the public key (normally in a CSR) plus the required identity/KYC information.
 | **DSC** | Digital Signature Certificate, normally issued by a licensed CA |
 | **PKCS#11** | Standard API for cryptographic tokens/smart cards |
 | **CKA_ID** | Object ID used to match a private key with its certificate |
+| **CKA_*** | PKCS#11 attribute names (e.g. `CKA_TOKEN`, `CKA_PRIVATE`, `CKA_VALUE`) |
+| **CKO_*** | PKCS#11 object classes; e.g. `CKO_DATA`, `CKO_PRIVATE_KEY` |
+| **CKO_DATA** | PKCS#11 data object class for opaque application data in `CKA_VALUE` |
+| **CKA_TOKEN** | Persistence attribute; `false`/omitted creates a session-only object |
+| **CKA_PRIVATE** | Access-control attribute; not encryption and not a separate storage pool |
+| **CBOR** | Concise Binary Object Representation; suitable for `CKO_DATA` payloads |
 | **CKR_** | PKCS#11 return code prefix, e.g. `CKR_PIN_INCORRECT` |
 | **NSS** | Mozilla Network Security Services; used by Firefox/Chrome and `certutil` |
 | **CSR** | Certificate Signing Request containing the public key and subject |
 | **emBridge** | eMudhra’s DSC enrollment/management client |
 | **Non-extractable** | The private key cannot be read out of the token |
 | **Self-signed** | Certificate signed by its own key; not a CA-issued trust anchor |
-| **Local Test (not a DSC)** | Local self-signed certificate currently on the token |
+| **Local Test (not a DSC)** | Local self-signed certificate from the 2026-11-05 snapshot |
