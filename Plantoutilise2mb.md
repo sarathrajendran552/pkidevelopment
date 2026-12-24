@@ -723,6 +723,146 @@ Negative findings from strings/imports search:
 - These are initial negative searches, not full decompilation of every
   middleware binary.
 
+## FIPS 140-3 package inventory and identity findings
+
+Packages analyzed:
+
+- `oemfiles/HYP2003-Setup-FIPS140-3/` (NSIS; payload in
+  `oemfiles/extracted/HYP2003-Setup-FIPS140-3/`, note literal `$_2_`
+  directory name — quote it in shells).
+- `qrsign-cli/vendor/HYP2003-Linux-x86_64-FIPS140-3.zip`, extracted to
+  `oemfiles/extracted/HYP2003-Linux-x86_64-FIPS140-3/` (contains
+  `redist/HyperPKIMgr` ELF x86_64 and `redist/libcastle_v2.so.1.0.0`).
+
+Binary formats:
+
+- CSP DLLs `HYP2003csp11IND64.dll`, `HYP2003csp11IND_s.dll`: PE32+
+  x86-64. `SetupTool.dll`, token manager, CertD: PE32 i386.
+- `HyperPKIMgr` (FIPS Linux): ELF x86_64, sha256
+  `d8870722722540b276855d42f7c15bbc23746ced72281711f394d5b9b3381a87`,
+  `.text` ~3.47 MB, 8804 functions / 11361 strings (Ghidra 12.2 via REA).
+
+Identical-file hash findings (md5):
+
+- `HYP2003csp11IND.dll` == `HYP2003csp11IND64.dll` ==
+  `eps2003csp1164.dll` == `a95f0f2ef529e119aee33861c3b8c972`
+  (the "32-bit" and "64-bit" CSP names are the same x86-64 image).
+- `HYP2003csp11IND.sig` == `HYP2003csp11IND64.sig` ==
+  `fd163ac982a488f5baa0ce1f688dfcb0` (both installers ship the same blob).
+- `SetupTool.dll` copies identical across FIPS setup `$_2_/` and
+  `CCID/`: `0f40b1866de2e72d26a7b45842c2054e`.
+
+`.sig` file formats (two distinct families):
+
+- Token/ISO update sigs are **128 bytes** raw (not PEM/PKCS#7):
+  `es2003_160803.sig` (old updater) and `HyperPKI_251219.sig`
+  (current Middleware-Updater). 128 bytes = 1024-bit RSA signature,
+  matching the `0xFE EPAS` subcommand-0 `0x80`-byte sig write.
+- Installer/driver sigs are **256 bytes** raw: all
+  `HYP2003csp11IND*.sig` (both setups) and `eps2003csp11v2.sig`.
+  256 bytes = 2048-bit RSA signature blob — a different (larger-key)
+  signing scheme than the token update sigs; not interchangeable.
+
+Strings pre-filter (negative for updater code):
+
+- `HYP2003csp11IND64.dll`, `HYP2003csp11IND_s.dll`, `SetupTool.dll`,
+  `FtUiKit_u.dll`, `ftCoCspInst_HYP2003IND.dll`: no `EPAS`/`WRST`/
+  `CDROM`/`ScsiWrite`/`ISO`/firmware-update strings.
+- Token Manager and CertD: only generic "Update" UI strings.
+- Conclusion so far: the middleware/CSP stack does not itself appear to
+  implement the vendor ISO update protocol; update logic lives in the
+  separate updater EXEs (`ScsiWriteIso.exe` et al.) or in the token
+  firmware only.
+
+REA/Ghidra toolchain status (resolved 2026-12-24):
+
+- Installed user-level (no sudo) under `~/.local/share/rea-tools/`:
+  Temurin JDK 25.0.5.1+2 (sha256 verified against Adoptium:
+  `760f91b22c3efc9bd1b64ff950598231be82928cc807e30691a0e7a2995a62c0`)
+  and Ghidra 12.2 PUBLIC (`ghidra_12.2_PUBLIC_20261016.zip`, computed
+  sha256 `2c2cd776db3c1f6a097ba418922378ac3649cadd5e844a6f5f088ae628a7be67`,
+  recorded in `~/.local/share/rea-tools/ghidra_12.2.sha256.local`).
+- Persisted via `rea config --set GHIDRA_INSTALL_DIR=...` and
+  `rea config --set JAVA_HOME=...` (the only config changes made;
+  `~/.config/opencode/opencode.jsonc` untouched).
+- `rea doctor` reports the ghidra provider `available: true`; the only
+  remaining failing check is the untouched `opencode.jsonc` registration
+  drift. REA server was reconnected via
+  `opencode api post /api/experimental/mcp/rea/connect
+  --param location.directory=<project dir>` after the restart.
+- Verified: `rea analyze <path>` (Ghidra 12.2, ephemeral
+  source-immutable mode) succeeds on `HyperPKIMgr`.
+
+## FIPS `libcastle_v2.so.1.0.0` and FIPS stack analysis (REA/Ghidra 12.2)
+
+Target: `oemfiles/extracted/HYP2003-Linux-x86_64-FIPS140-3/redist/libcastle_v2.so.1.0.0`,
+sha256 `75df0f4a474f88996b0218e6c0b41f99a0d5825b03900a3d48b6d38384f8e9e0`,
+ELF x86_64, 2,766,046 bytes; `.text` 0x12ad80-0x288f38, `.rodata`
+0x288f60-0x2b36c4. REA evidence bundle and snapshot exported to
+`oemfiles/analysis/fips_libcastle/rea_evidence/`.
+
+Negative protocol findings (full-binary coverage):
+
+- `search_bytes` over all 24 executable/data blocks (`.text` + `.rodata`
+  included, `complete: true`): **0 hits** for `FE 45 50 41 53` (legacy
+  `0xFE EPAS` CDB) and **0 hits** for `WRST`; raw `EPAS`/`CDROM`/
+  `ScsiWrite`/`SG_IO` also absent.
+- Same negative raw scan on the older non-FIPS Linux `libcastle`
+  (`oemfiles/HYP2003-Linux-x86_64/redist/libcastle_v2.so.1.0.0`,
+  1,949,009 bytes) and on every FIPS Windows EXE/DLL/SYS payload
+  (CSP DLLs, token manager, CertD, SetupTool, `usbccid.sys`): 0 hits for
+  `0xFE EPAS`, `WRST`, `EPAS`.
+- No SCSI/mass-storage code: no SG_IO, no `/dev/sg*`, no CDB builder, no
+  interface class 0x08 handling. All "Update" symbols are PKCS#11 crypto
+  mechanism `Update`, object-store `CheckUpdate`/`UpdateObject`, key
+  management (`CToken2003::UpdateKey`, `cmdUpdateExternalAuthKey`),
+  key-format migration (`IsOldKey`/`IsOldKeyV1`/`IsOldOemid`) or mbedTLS.
+  `E_BlankToken`/`E_LowLevelPKIInitToken` are card token-init over APDU,
+  not flash.
+
+Transport layer (CCID over statically linked libusb-0.1, bulk pipes only):
+
+- DT_NEEDED is only libpthread/libstdc++/libm/libgcc_s/libc; libusb-0.1
+  and mbedTLS are statically linked (`usb_init`, `usb_find_busses`,
+  `usb_find_devices`, `usb_bulk_write`/`usb_bulk_read`,
+  `usb_claim_interface`, `usb_detach_kernel_driver_np`; paths
+  `/dev/bus/usb`, `/dev/usb`).
+- `LibusbBus::Investigate()` (0x1d7142) is the only enumeration path and
+  filters `(idVendor == 0x2ccf || idVendor == 0x096e) && idProduct ==
+  0x080a` - so the FIPS middleware **does** bind the current `2ccf:080a`
+  device. The old non-FIPS build has the same VID pair but accepts PIDs
+  `0x0807 | 0x080a | 0x080f`; FIPS narrowed support to `0x080a` only.
+- `libusb_dev_t::parse_device` (0x1d6636) selects the interface with
+  `bInterfaceClass == 0x0b` (smart-card CCID), never mass storage.
+- `CCID_Transmit` (0x1d56c4) builds `PC_to_RDR_XfrBlock` (`0x6f` +
+  length/slot/seq/BWI/level) + APDU and calls `usb_bulk_write(..., 5000)`;
+  `CCID_Receive` (0x1d591c) bulk-reads and strips the CCID header;
+  `CmdXfrBlock` (0x1d5e36) dispatches to `CmdXfrBlockAPDU_extended`
+  (0x1d5bf0) for extended-length APDUs.
+- `libusb_dev_t::Transmit` (0x1d6a12) wraps CmdXfrBlock, takes the last
+  two bytes as SW1/SW2 and, on SW1 `0x61`, loops with a 5-byte
+  `00 0C 00 00 00` follow-up APDU.
+- `CToken2003::GetTransmit` (0x1b0b8e) -> `im_TransmitAPDU` (0x1b2a1e);
+  secure-channel APDU build/verify in `im_BuildSafeAPDU` (0x1b28e0),
+  `Build_Plaintext_APDU` (0x1b013c), `build_Ciphertext_APDU` (0x1b2306),
+  `GetAPDUMacTLV*` (0x1b1cc6/0x1b1f9a). ePass API wrappers: `E_TransmitAPDU`
+  (0x13b7f2), `E_BlankToken` (0x13ad78), etc.
+
+Windows FIPS payload imports: CSP DLL imports winscard
+(`SCardEstablishContext`, `SCardConnectW`, `SCardTransmit`, ...) - PC/SC
+CCID path; CertD imports SCard; SetupTool/`ftCoCspInst` only
+SetupDi driver-install APIs; `usbccid.sys` is the generic CCID class
+driver (no vendor update strings). The FIPS packages ship no ISO/SCSI
+updater EXE at all (Linux: HyperPKIMgr + libcastle only).
+
+Conclusion: the FIPS 140-3 user-space stack talks to the token
+exclusively as a CCID smart-card device (interface class 0x0b) over
+bulk APDUs. Nothing in HyperPKIMgr, libcastle, the CSP DLLs, or the
+installer references or drives the legacy `0xFE EPAS` / `WRST` SCSI
+vendor update protocol or the mass-storage interface. This is consistent
+with the observed ILLEGAL REQUEST for the legacy vendor CDBs on
+`2ccf:080a`.
+
 ## Web/search findings
 
 Official/observed HYP2003 URLs and related tools:
@@ -783,6 +923,23 @@ Security-policy context:
    ePass2003Auto-family hardware?
 7. Can existing repo notes/scripts (`oemfiles/hyp2003/recover-lowlevel.py`)
    reveal a valid vendor command format without touching flash?
+
+Status update (2026-12-24, REA/Ghidra 12.2 of FIPS stack):
+
+- Q1/Q2: The FIPS user-space stack (HyperPKIMgr, libcastle, CSP DLL,
+  SetupTool, CertD, token manager) has no SCSI/mass-storage path or
+  `0xFE EPAS`/`WRST` code at all; it speaks only CCID APDUs on interface
+  class 0x0b. The rejection of the legacy CDBs must therefore be
+  explained by token firmware (or by a different vendor mechanism not
+  present in these user-space binaries), not by the middleware.
+- Q3 (partial): answered for the FIPS Linux/Windows packages listed
+  above - no update/format/init vendor SCSI protocol found. Still
+  unchecked: `usbccid.sys` internals, and the not-yet-downloaded
+  `HYP2003_Initialization_Tool.zip`, `FIPS140-3_Token_ZeorizationTool.zip`,
+  SDK, and old `Diagnostic_Tool.exe`.
+- Q6: The FIPS middleware does not reference or consume the 128-byte
+  `.sig` files at all (no hash/RSA verification logic for them), so the
+  128-byte sig family still only maps to the old `0xFE EPAS` protocol.
 
 ## Next steps (safe order)
 
@@ -870,6 +1027,8 @@ Avoid concurrent PC/SC daemon or OpenSC access while using the token.
   `oemfiles/analysis/scsiwriteiso_rea/`
 - Old updater REA/Ghidra artifacts:
   `oemfiles/analysis/old_updater_rea/`
+- FIPS Linux `libcastle_v2.so.1.0.0` REA/Ghidra evidence bundle + snapshot:
+  `oemfiles/analysis/fips_libcastle/rea_evidence/`
 - Direct USB probe source and binary:
   `oemfiles/analysis/usbscsi/`
 - Existing vendor Linux PKCS#11/recovery notes:
