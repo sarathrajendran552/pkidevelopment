@@ -9,7 +9,9 @@ without breaking or interfering with its smart-card / PKCS#11 / PKI
 functionality.
 
 Working directory and durable evidence root:
-`/home/user/playground/pkitowebauthn/pkidevelopment`
+`/home/sierra/playground/pkidevelopment` (historical record path:
+`/home/user/playground/pkitowebauthn/pkidevelopment`; artifacts moved with
+the repo and remain under `./oemfiles/`)
 
 ## Safety constraints and rules followed
 
@@ -158,16 +160,32 @@ Important device-generation discrepancy:
 
 ### Vendor middleware and packages already in repo
 
-- `oemfiles/HYP2003-Linux-x86_64/` (readme only in this directory)
+- `oemfiles/HYP2003-Linux-x86_64/` (non-FIPS Linux package: `readme`,
+  `config/{config.sh,unconfig.sh}`, `sample/{include,source}`, and
+  `redist/{HyperPKIManger,libcastle_v2.so.1.0.0,lang}` — see session update
+  below; corrected from an earlier "readme only" note)
 - `oemfiles/hyp2003/libcastle_v2.so.1.0.0`
-  - Older Linux PKCS#11 library, 1,949,009 bytes.
-- `oemfiles/hyp2003/recover-lowlevel.py`, `oemfiles/hyp2003/README.md`
+  - Older Linux PKCS#11 library, 1,949,009 bytes (SHA-256
+    `2dd1c96e58dfa610c093b5108c49098d6634ec85a0aeea83a60b3ba0ea1e49f7`,
+    not stripped; byte-identical copy in
+    `oemfiles/HYP2003-Linux-x86_64/redist/`).
+- `oemfiles/hyp2003/recover-lowlevel.py`, `oemfiles/hyp2003/README.md`,
+  `oemfiles/hyp2003/redist/{HyperPKIManger,libcastle_v2.so.1.0.0}`
 - `jsonsigner/vendor/libcastle_v2.so.1.0.0` (larger/newer 2,766,046 bytes)
+  — NOTE: `jsonsigner/vendor/` was removed from the working tree by commit
+  `4ad26d2` ("trim repo"); the same bytes exist in
+  `qrsign-cli/vendor/libcastle_v2.so.1.0.0` (SHA-256
+  `75df0f4a474f88996b0218e6c0b41f99a0d5825b03900a3d48b6d38384f8e9e0`,
+  identical to the extracted FIPS copy); the FIPS CSP DLL likewise exists
+  as `qrsign-cli/vendor/HYP2003csp11IND64.dll` (SHA-256
+  `2b31d7a68a20d4ea2ef44d10052aaa5e672d4c72a0bd9869c81adfa1c91ae7c8`).
 - `qrsign-cli/vendor/HYP2003-Linux-x86_64-FIPS140-3.zip`
   - Contains newer 2026 Linux package:
     `HYP2003-Linux-x86_64-FIPS140-3/redist/libcastle_v2.so.1.0.0`
     (2,766,046 bytes) and `redist/HyperPKIMgr` (5,310,256 bytes).
-- `jsonsigner/vendor/windows/HYP2003csp11IND64.dll`
+- `jsonsigner/vendor/windows/HYP2003csp11IND64.dll` (removed by `4ad26d2`;
+  equivalent DLL at `qrsign-cli/vendor/HYP2003csp11IND64.dll` and in the
+  extracted FIPS trees)
 - `oemfiles/emBridge-v3.3.0.6.deb` (application package, not a token updater)
 
 ### Extracted installers preserved in repo
@@ -1035,3 +1053,99 @@ Avoid concurrent PC/SC daemon or OpenSC access while using the token.
   `oemfiles/hyp2003/`, `oemfiles/HYP2003-Linux-x86_64/`
 - Newer FIPS Linux package:
   `qrsign-cli/vendor/HYP2003-Linux-x86_64-FIPS140-3.zip`
+
+## Session update 2026-12-24 — baseline re-verification and artifact reconciliation
+
+Scope of this session's checks: host-side read-only inspection only —
+`git status/log/show`, `sha256sum`, `lsusb`, sysfs descriptor reads,
+`file`, `cmp`, `ls`. **No** SCSI/CCID/USB protocol command was issued to the
+token, no `sudo` was used, no system/configuration change was made, and no
+PC/SC daemon was started (`pgrep pcscd` returned nothing). No existing
+artifact was modified.
+
+### Repository state
+
+- Live working directory: `/home/sierra/playground/pkidevelopment`.
+- Git working tree clean at HEAD `0a5930d` (`rea_complete`).
+- Commit `0a5930d` added `Plantoutilise2mb.md`, `jsonsigner/ePass2003-Setup.exe`,
+  and `oemfiles/analysis/fips_libcastle/rea_evidence/libcastle_v2_fips1403_{evidence_bundle,snapshot}.json`.
+- Commit `4ad26d2` ("trim repo") removed `jsonsigner/vendor/` (including
+  `libcastle_v2.so.1.0.0` and `windows/HYP2003csp11IND64.dll`). The equivalent
+  files remain available under `qrsign-cli/vendor/` and the extracted FIPS
+  trees; the earlier inventory references were annotated accordingly.
+
+### Hardware presence (enumeration only, no device protocol traffic)
+
+- `lsusb`: `Bus 001 Device 005: ID 2ccf:080a Hypersecu USB TOKEN`.
+- sysfs `/sys/bus/usb/devices/1-9`: `idVendor=2ccf`, `idProduct=080a`,
+  `bcdDevice=1302` (13.02), `manufacturer=HYPERSECU`,
+  `product=USB TOKEN`, serial string empty; interface directories
+  `1-9:1.0` and `1-9:1.1` present.
+- Matches the documented baseline. The documented read-only INQUIRY /
+  READ CAPACITY / vendor-CDB rejection results were not repeated this
+  session and remain the current firmware-behavior evidence.
+
+### Hash re-verification — all matched documented values
+
+| Artifact | SHA-256 | Result |
+|---|---|---|
+| `oemfiles/HyperPKI_260911/HyperPKI_260911.iso` | `26e4dc188fcfae230f483f146ccb6be0e1e4ae52776529af0b2129728fca22f0` | matches |
+| `hyp2003-image.bin` | same as above | byte-identical copy |
+| `oemfiles/Middleware-Updater-for-HYP2003-Tokens/ScsiWriteIso.exe` | `accd8eebecbeca8719e120b2cdfd6a1aea881b56ac162a9a3578a84ab32dbd25` | matches |
+| `oemfiles/Middleware-Updater-for-HYP2003-Tokens/HyperPKI_251219.iso` | `2a16fba0ebb49de951b9ee1ebeba63ba8f8d75fe1c99b7d7ca16df59acf1b727` | matches |
+| `oemfiles/Middleware-Updater-for-HYP2003-Tokens/HyperPKI_251219.sig` | `4ace6f7fd7e36b16fef9ed31899523fd0c44ec1251b77036980862f9d6ffe6ce` | matches |
+| `Middleware-Updater-for-HYP2003-Tokens.zip` | `4d7a1b4496c07fd139c6a21cda05f01729fc75b9028827fa354d33bcf0df2d34` | matches |
+| `oemfiles/extracted/HYP2003-Linux-x86_64-FIPS140-3/redist/HyperPKIMgr` | `d8870722722540b276855d42f7c15bbc23746ced72281711f394d5b9b3381a87` | matches |
+| `oemfiles/extracted/HYP2003-Linux-x86_64-FIPS140-3/redist/libcastle_v2.so.1.0.0` | `75df0f4a474f88996b0218e6c0b41f99a0d5825b03900a3d48b6d38384f8e9e0` | matches |
+
+### Newly hashed / newly noticed artifacts
+
+- **Old non-FIPS `libcastle_v2.so.1.0.0`**:
+  SHA-256 `2dd1c96e58dfa610c093b5108c49098d6634ec85a0aeea83a60b3ba0ea1e49f7`,
+  1,949,009 bytes, ELF x86-64, **not stripped**. Byte-identical copies in
+  `oemfiles/hyp2003/libcastle_v2.so.1.0.0` and
+  `oemfiles/HYP2003-Linux-x86_64/redist/libcastle_v2.so.1.0.0` (`cmp` equal).
+  Useful for Task 4 because symbol names are intact in the old build.
+- **Old non-FIPS `HyperPKIManger`** (vendor's filename spelling, "Manger"):
+  SHA-256 `43e5774a553e83c386b595638e2e000353fa8905a45e00d33784d9472b9d223b`,
+  5,302,624 bytes, stripped ELF x86-64. Byte-identical copies in
+  `oemfiles/HYP2003-Linux-x86_64/redist/` and `oemfiles/hyp2003/redist/`.
+  This is the pre-FIPS counterpart to FIPS `HyperPKIMgr` (5,310,256 bytes)
+  and enables generation comparison for Task 3.
+- `qrsign-cli/vendor/libcastle_v2.so.1.0.0` and
+  `qrsign-cli/vendor/HYP2003csp11IND64.dll` are byte-identical copies of the
+  FIPS `libcastle` (`75df0f4a…`) and FIPS CSP DLL (`2b31d7a6…`).
+- **`jsonsigner/ePass2003-Setup.exe`**: 2,303,376 bytes, PE32 i386 NSIS
+  self-extracting (5 sections), SHA-256
+  `d7dfda94e415ef5653aab567733f02c752ff72e7bb9a9dbe08d3c54519c01540`.
+  Added in commit `0a5930d`; not previously inventoried. Candidate for
+  extraction/inspection in Tasks 5–6.
+- **`oemfiles/extracted/HyperPKI-HYP2003-Token-Driver-for-Windows-OS/HyperPKI_HYP2003_Setup.exe`**:
+  1,699,024 bytes, PE32 i386 NSIS (5 sections), SHA-256
+  `bea014783502c101edcfb2d7bd8150fcc4b6dba95aa9aa08c81bd4b561eb33f8`.
+  Extracted "driver for Windows OS" package not previously analyzed; add to
+  Task 6 inventory.
+- FIPS Windows setup package hashes: `oemfiles/HYP2003-Setup-FIPS140-3/HYP2003-Setup-FIPS140-3.zip`
+  SHA-256 `19e0bd69b20cdb9278f426c34af8c7fba7c6cd05ec7893b5eb1c277667ec1957`;
+  its `HyperPKI_HYP2003_Setup.exe` (14,819,424 bytes) SHA-256
+  `03b9c449a4f484fda980f86c69e49ed5237c53309f31d4d2dca290bf904e1f12`.
+  `oemfiles/extracted/HYP2003-Setup-FIPS140-3/` contains `$_2_`,
+  `$PLUGINSDIR`, `$SYSDIR`, `CCID`, `lang`, `Skins.zip`, `uninst.exe`,
+  `VC_redist.x86.exe`, `HyperPKICertD_HYP2003.exe`,
+  `HyperPKITokenManager_HYP2003.exe`.
+- Existing secure-channel disassembly extracts already on disk for Tasks 3–4:
+  `oemfiles/analysis/fips_libcastle/GetTransmit.asm`,
+  `im_BuildSafe_Transmit.asm`, `im_TransmitAPDU.asm` (from the FIPS
+  `libcastle`), plus the REA evidence bundle/snapshot in
+  `oemfiles/analysis/fips_libcastle/rea_evidence/`.
+
+### Implications for remaining tasks
+
+- Task 3 can compare old `HyperPKIManger` (non-FIPS) with FIPS `HyperPKIMgr`.
+- Task 4 can use unstripped symbol names in old `libcastle` against the
+  analyzed FIPS `libcastle`.
+- Tasks 5–6 should include `jsonsigner/ePass2003-Setup.exe` and the extracted
+  `HyperPKI-HYP2003-Token-Driver-for-Windows-OS` installer in addition to the
+  already listed packages.
+- Tasks 1–2 reports to be produced under `oemfiles/analysis/` following the
+  mission's output requirements.
