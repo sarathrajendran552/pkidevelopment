@@ -1,0 +1,2 @@
+de4babf59dbfe0da8d6fb4d9c27fd7ce523fda01485f1652442347edc59d9dee  oemfiles/analysis/usbscsi/usbscsi.c
+1c556c3a77fc991f0fc906d5eab5bccc70fbe01d88e76a4f6a30319c2d4180fe  oemfiles/analysis/usbscsi/usbscsi

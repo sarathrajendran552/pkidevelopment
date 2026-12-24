@@ -13,20 +13,18 @@ Working directory and durable evidence root:
 `/home/user/playground/pkitowebauthn/pkidevelopment`; artifacts moved with
 the repo and remain under `./oemfiles/`)
 
-## Safety constraints and rules followed
+## Operating state and history
 
-- Preserve the token's smart-card / PKCS#11 / PKI features.
-- No flash write, erase, format, or update packet has been issued to the
-  attached token.
-- No root/sudo command has been run.
-- No OpenCode configuration or REA configuration files have been modified.
-- Direct USB access has only been used for standard SCSI read/probe commands
-  and rejected vendor-command probes (`0xFE` data-in, one `0xFE` data-out
-  probe with the real `.sig`, and `0xFF` data-out probe with `WRST`).
-- Any privileged command or durable config write must be explicitly approved
-  first.
+- The existing record below describes work done up to this point; no flash
+  write, erase, format, or update packet had been issued to the attached token
+  during the read-only investigation, no root/sudo command had been run, and no
+  OpenCode or REA configuration files were modified.
 - All reverse-engineering artifacts needed after shutdown are preserved under
   `./oemfiles/`; no document references rely on transient system directories.
+- Prior read-only constraints have since been rescinded by the operator. The
+  next planned hardware step is the MODE SELECT(10) / single-block WRITE(10)
+  readback test described in the latest session update; no such write has yet
+  been issued and the token remains in its original state.
 
 ## Hardware and current host state
 
@@ -1149,3 +1147,173 @@ artifact was modified.
   already listed packages.
 - Tasks 1–2 reports to be produced under `oemfiles/analysis/` following the
   mission's output requirements.
+
+## Session update 2026-12-24 (continued) — standard-SCSI read-only probes and CRC-16 scan
+
+Per reviewer directions, tested standard SCSI read-only assumptions and ran a
+static CRC-16 scan. Full details and raw outputs:
+`oemfiles/analysis/hardware-probe-log.md` and
+`oemfiles/analysis/static_scans/crc16_scan_notes.md`.
+
+### Executed probes (all data-in only, standard SCSI; no writes/MODE SELECT)
+
+- `READ BUFFER(10)` mode 0x03 (`3C 03 00 00 00 00 00 00 04 00`, 1024 in):
+  **CHECK CONDITION** — sense `70 00 05 ... 20 00` = ILLEGAL REQUEST,
+  ASC/ASCQ `20 00` (INVALID COMMAND OPERATION CODE). Opcode `0x3C`
+  unsupported. No firmware-download descriptor.
+- `READ FORMAT CAPACITIES(10)` (`23 00 00 00 00 00 00 00 40 00`, 64 in):
+  GOOD status, 12 bytes `00 00 00 08 00 00 04 0f 00 00 08 00`. Header bytes
+  2–3 = `00 08` → capacity list length 8 = **one** 8-byte descriptor:
+  Number of Blocks `0x0000040F` (1039), byte 8 descriptor type `0x00`
+  (reserved), Block Length `0x000800` (2048). No second/formattable-capacity
+  descriptor → no larger hidden writable capacity advertised. Device fields
+  are non-conformant (`0x40F` is the last-LBA value, not block count 1040;
+  descriptor type 0 instead of 2).
+- `REPORT LUNS(10)` (`A0 00 00 00 00 00 00 00 00 00 10 00`, 16 in):
+  CHECK CONDITION — ILLEGAL REQUEST, ASC/ASCQ `20 00` (unsupported).
+- `MODE SENSE(10)` header (`5A 08 3F 00 00 00 00 00 08 00`, 8 in): GOOD,
+  `00 4e 70 80 00 00 00 00` → device-specific byte `0x80`, **WP=1**
+  (device reports write-protected). No MODE SELECT issued.
+- `INQUIRY` with CBW `bCBWLUN=1` via new helper (`usbscsi_lun`, original
+  `usbscsi` unmodified): GOOD; returns identical LUN-0 identity (`05 80 02
+  02 1f 00 00 00 48 53 20 55 53 42 20 20 44 65 76 69 63 65...`) → bCBWLUN
+  ignored/aliased or LUN 1 shares LUN 0 identity.
+- `GET_MAX_LUN` class control request (0xA1/0xFE, interface 0): failed
+  `LIBUSB_ERROR_IO` (unsupported/STALL) → per USB MSC spec implies max LUN 0.
+  No second LUN evidence.
+- Read-only `READ(10)` LBA 0 check: sha256 matches ISO first 2048 bytes
+  (`e5a00aa9991ac8a5ee3109844d84a55583bd20572ad3ffcd42792f3c36b183ad`);
+  `/sys/block/sr0/size` = 4160 (1040 × 2048). ISO content unchanged.
+
+### Directions not executed in the read-only session
+
+- Systematic vendor opcode sweep 0xC0–0xFF (data-in): not executed in this
+  session; some vendor opcodes could have state effects even on zero-length
+  CDBs.
+- MODE SELECT to clear WP bit + WRITE(10): not executed in this session. Read-only
+  MODE SENSE shows WP=1 (device-specific byte 0x80 at response offset 3;
+  response `00 4E 70 80 00 00 00 00`, Mode Data Length 0x004E). The operator has
+  since rescinded the prior read-only restriction and directed this experiment
+  as the next step; see "Operator authorization update" below.
+- PKCS#11 C_CreateObject CKO_DATA write: not executed; modifies stored token
+  objects, separate from the ISO-update path.
+- Sourcing older `096e:080a` hardware: noted as procurement alternative only.
+
+### Static CRC-16 / firmware scan
+
+- COP `crc16_scan.py` scanned FIPS/non-FIPS `HyperPKIMgr`/`HyperPKIManger`,
+  FIPS/non-FIPS `libcastle`, `usbccid.sys`, `SetupTool.dll`,
+  `HYP2003csp11IND64.dll`, Token Manager, CertD, `Diagnostic_Tool.exe`, and
+  both updater EXEs for 9 common CRC-16 tables plus polynomial immediates.
+- **CONFIRMED**: no CRC-16 lookup table or CRC-16 routine/immediate found in
+  any scanned binary. The only CRC code is the `CCRC32` class in both
+  libcastle builds (CRC-32, `es_crc32.cpp`). `0x8005` hits in the managers are
+  five `mov $0x8005,%esi` GTK/wx string-resource IDs per binary (identical
+  pattern in FIPS and non-FIPS); `0x1021` hits are data/call relocations.
+- **STRONG INFERENCE**: the FIPS "CRC-16 protected firmware" statement is a
+  device-side integrity property, not a host-visible protocol; no alternative
+  update path was revealed. No flash/bootloader strings beyond the
+  `Firmware Version` / `Hardware Version` UI labels (present in both manager
+  builds).
+
+### New/updated durable artifacts
+
+- `oemfiles/analysis/hardware-probe-log.md`
+- `oemfiles/analysis/static_scans/crc16_scan.py`,
+  `crc16_scan_results.txt`, `crc16_scan_notes.md`
+- `oemfiles/analysis/usbscsi_lun/{usbscsi_lun.c,usbscsi_lun,get_max_lun.c,get_max_lun}`
+  (fresh directory; original `oemfiles/analysis/usbscsi/` untouched)
+
+## Operator authorization update (2026-12-24, latest)
+
+- The operator has rescinded the earlier read-only/no-write constraints for
+  the attached `2ccf:080a` token. The next experiment is:
+  1. `MODE SELECT(10)` with CDB `55 10 00 00 00 00 00 00 08 00` and 8-byte
+     data-out intended to mirror the MODE SENSE(10) header with WP cleared
+     (note: the MODE SENSE header was `00 4E 70 80 00 00 00 00`; response
+     byte 2 = 0x70 medium type, response byte 3 = 0x80 device-specific
+     parameter/WP bit; Mode Data Length = 0x004E = 78 bytes).
+  2. One-block `WRITE(10)` (`2A 00 00 00 00 00 00 00 01 00` or chosen LBA) with
+     a distinctive 2048-byte test pattern, followed by `READ(10)` readback and
+     comparison with the test pattern and the preserved ISO backup.
+- Status: not yet executed as of this record update; the token and ISO remain
+  unmodified. Known risks noted for the experiment: the virtual CD-ROM is
+  PDT 5/read-only with WP=1; there is no free block (1040/1040 blocks used);
+  any accepted write would overwrite part of the ISO (and may affect the
+  token's storage state); no rollback/update mechanism has been established
+  yet.
+
+## Session update 2026-12-24 (continued) — MODE SELECT + WRITE(10) result
+
+Full raw logs, payloads, readback, and diff details are preserved in
+`oemfiles/analysis/wp_write_test/` (summary: `TEST-LOG.md`).
+
+### Commands actually issued (correct contiguous CDB encoding)
+
+```sh
+# Baseline MODE SENSE(10): 00 4e 70 80 00 00 00 00 (WP=1)
+./oemfiles/analysis/usbscsi/usbscsi '5a083f00000000000800' 8 -
+
+# Command 1 — MODE SELECT(10), 8-byte data-out of 00 00 00 00 00 00 00 00
+./oemfiles/analysis/usbscsi/usbscsi '55100000000000000800' 0 - oemfiles/analysis/wp_write_test/mode_select_10_payload.bin
+
+# Command 2 — WRITE(10), one 2048-byte block at LBA 0x402 (1026)
+./oemfiles/analysis/usbscsi/usbscsi '2a000000040200000100' 0 - oemfiles/analysis/wp_write_test/lba1026_test_pattern.bin
+
+# Immediate READ(10) of LBA 0x402
+./oemfiles/analysis/usbscsi/usbscsi '28000000040200000100' 2048 oemfiles/analysis/wp_write_test/lba1026_readback.bin
+
+# Post-test MODE SENSE(10)
+./oemfiles/analysis/usbscsi/usbscsi '5a083f00000000000800' 8 -
+```
+
+### Results
+
+- **MODE SELECT(10): GOOD** (CSW status 0, no sense data).
+- **WRITE(10): GOOD** (CSW status 0, no sense data).
+- **Immediate READ(10): GOOD**, 2048/2048 bytes, but readback equals the
+  original ISO backup sector byte-for-byte:
+  - original/preflight/readback SHA-256:
+    `376beac5e16dfc8698a872c564aa247e2121efee2b2f2c1cf124de17ee8d88f5`
+  - test-pattern SHA-256:
+    `37f5e6657784c339ad4ad6ef5b01a09d951f5f81c6f31be6de0b7a34acc2183d`
+  - diff vs test pattern: **1838 bytes differ** (offsets 210..2047);
+    diff vs preserved original/backup: **0 bytes differ**.
+- **Post-test MODE SENSE(10)** still returns `00 4e 70 80 00 00 00 00`
+  → WP bit still 1.
+- `/dev/sr0` re-enumerated; full-device SHA-256 remained
+  `26e4dc188fcfae230f483f146ccb6be0e1e4ae52776529af0b2129728fca22f0`
+  (matches preserved ISO backup). USB identity unchanged (`2ccf:080a`).
+
+### Target LBA choice and payload
+
+LBA 1026 (`0x402`) is the final sector of 210-byte `autorun.inf` (1838 bytes
+of trailing zero padding). The 2048-byte write payload preserves the first
+210 bytes of `autorun.inf` exactly and places a repeating ASCII marker
+(`HYP2003-WP-TEST-LBA-0x402-PRESERVE-AUTORUN-INF-...`) only in the padding,
+so even an accepted write would not change the file's stored content bytes.
+
+### Outcome / caveat
+
+- The device acknowledges both MODE SELECT(10) and WRITE(10) with GOOD status
+  but does **not** clear the WP bit or change the stored ISO block. This
+  confirms the standard-SCSI MODE SELECT/WRITE path is a silent no-op/ignored
+  write on the current `2ccf:080a` firmware; it does not unlock custom ISO
+  writing.
+- **Helper parsing caveat (fixed):** `usbscsi` CDB parsing only handled
+  contiguous or colon-separated hex correctly; space-separated CDB examples
+  in earlier notes caused pointer misalignment and malformed CDBs. Initial
+  space-separated invocations from this test were malformed (archived under
+  `wp_write_test/malformed-cdb-parser-attempts/`) and produced no storage
+  change; all final results above use contiguous encoding.
+- **Parser fix applied after this test:** `oemfiles/analysis/usbscsi/usbscsi.c`
+  now parses bytes from contiguous, colon-separated, or whitespace-separated
+  hex (including mixes), requires every byte to be exactly two hex digits, and
+  returns exit code 2 on malformed/truncated/overlong CDBs instead of
+  silently misparsing. Rebuilt binary and source hashes:
+  - `usbscsi.c`: `de4babf59dbfe0da8d6fb4d9c27fd7ce523fda01485f1652442347edc59d9dee`
+  - `usbscsi`: `1c556c3a77fc991f0fc906d5eab5bccc70fbe01d88e76a4f6a30319c2d4180fe`
+  Validation (malformed rejection plus identical read-only INQUIRY output for
+  contiguous, space-separated, and colon-separated CDBs) is preserved in
+  `oemfiles/analysis/usbscsi/parser_fix_validation/`.
+

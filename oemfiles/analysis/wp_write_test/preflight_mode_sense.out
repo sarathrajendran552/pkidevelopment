@@ -1,0 +1,5 @@
+data_in got=8/8
+CSW sig=53425355 tag=12345678 residue=0 status=0
+reattach=0
+DATA 00 4e 70 80 00 00 00 00
+exit=0

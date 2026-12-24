@@ -1,0 +1,47 @@
+== oemfiles/extracted/HYP2003-Linux-x86_64-FIPS140-3/redist/HyperPKIMgr
+  size=5310256
+  CONST_LE32 0x8005 count=23 first_offset=0x3c106
+  CONST_LE32 0x1021 count=2 first_offset=0x4be9b4
+  CONST_LE32 0xa6bc count=1 first_offset=0x4a05e4
+  no known CRC-16 table (>=16 entries) found
+== oemfiles/extracted/HYP2003-Linux-x86_64-FIPS140-3/redist/libcastle_v2.so.1.0.0
+  size=2766046
+  CONST_LE32 0x1021 count=3 first_offset=0x55ae3
+  CONST_LE32 0x8408 count=1 first_offset=0x2253d0
+  no known CRC-16 table (>=16 entries) found
+== oemfiles/hyp2003/libcastle_v2.so.1.0.0
+  size=1949009
+  no known CRC-16 table (>=16 entries) found
+== oemfiles/HYP2003-Linux-x86_64/redist/HyperPKIManger
+  size=5302624
+  CONST_LE32 0x8005 count=5 first_offset=0x3b476
+  CONST_LE32 0x1021 count=2 first_offset=0x4bcc58
+  CONST_LE32 0xa6bc count=1 first_offset=0x49e9dc
+  no known CRC-16 table (>=16 entries) found
+== oemfiles/extracted/HYP2003-Setup-FIPS140-3/CCID/usbccid.sys
+  size=29184
+  no known CRC-16 table (>=16 entries) found
+== oemfiles/extracted/HYP2003-Setup-FIPS140-3/CCID/SetupTool.dll
+  size=49152
+  no known CRC-16 table (>=16 entries) found
+== oemfiles/extracted/HYP2003-Setup-FIPS140-3/$_2_/HYP2003csp11IND64.dll
+  size=1465192
+  CONST_LE32 0x1021 count=1 first_offset=0xa8097
+  no known CRC-16 table (>=16 entries) found
+== oemfiles/extracted/HYP2003-Setup-FIPS140-3/HyperPKITokenManager_HYP2003.exe
+  size=958824
+  CONST_LE32 0x1021 count=1 first_offset=0x227a2
+  no known CRC-16 table (>=16 entries) found
+== oemfiles/extracted/HYP2003-Setup-FIPS140-3/HyperPKICertD_HYP2003.exe
+  size=630120
+  CONST_LE32 0x1021 count=1 first_offset=0x697f7
+  no known CRC-16 table (>=16 entries) found
+== oemfiles/extracted/HyperPKI_ePass2003_Setup/Diagnostic_Tool.exe
+  size=277376
+  no known CRC-16 table (>=16 entries) found
+== oemfiles/Middleware-Updater-for-HYP2003-Tokens/ScsiWriteIso.exe
+  size=65320
+  no known CRC-16 table (>=16 entries) found
+== oemfiles/epass2003auto-iso-updater-160803/Update Middlware.exe
+  size=59712
+  no known CRC-16 table (>=16 entries) found

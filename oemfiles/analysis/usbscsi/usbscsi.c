@@ -22,10 +22,28 @@ static int bulk_in(libusb_device_handle *h, void *buf, int len){
     if(r){ fprintf(stderr,"bulk_in r=%d transferred=%d/%d\n",r,transferred,len); return -1;}
     return transferred;
 }
+static int hexval(unsigned char c){
+    if(c>='0' && c<='9') return c-'0';
+    if(c>='a' && c<='f') return c-'a'+10;
+    if(c>='A' && c<='F') return c-'A'+10;
+    return -1;
+}
 int main(int argc, char **argv){
     if(argc<2 || argc>5){ fprintf(stderr,"usage: %s <cdb hex bytes> [inlen] [outfile] [infile]\n",argv[0]); return 2; }
     unsigned char cdb[16]; memset(cdb,0,sizeof(cdb)); int cdb_len=0;
-    char *p=argv[1]; while(*p && cdb_len<16){ unsigned int x; if(sscanf(p,"%2x",&x)!=1) break; cdb[cdb_len++]=x; p+=2; if(*p==':') p++; }
+    /* Accept contiguous hex, colon-separated bytes, whitespace-separated
+       bytes, or a mix. Every byte must be exactly two hex digits; reject
+       malformed input instead of silently truncating or shifting the CDB. */
+    unsigned char *p=(unsigned char*)argv[1];
+    while(*p){
+        while(*p==':' || *p==' ' || *p=='\t' || *p=='\n' || *p=='\r') p++;
+        if(!*p) break;
+        int hi=hexval(p[0]), lo=hexval(p[1]);
+        if(hi<0 || lo<0){ fprintf(stderr,"bad cdb at '%s'\n",p); return 2; }
+        if(cdb_len>=16){ fprintf(stderr,"bad cdb: too many bytes\n"); return 2; }
+        cdb[cdb_len++]=(unsigned char)((hi<<4)|lo);
+        p+=2;
+    }
     int inlen = (argc>=3)? atoi(argv[2]) : 0;
     int outlen = (argc>=5)? ({ FILE *f=fopen(argv[4],"rb"); if(!f){perror("infile"); return 1;} fseek(f,0,SEEK_END); long n=ftell(f); fseek(f,0,SEEK_SET); fclose(f); (int)n; }) : 0;
     if(cdb_len<6 || cdb_len>16){ fprintf(stderr,"bad cdb\n"); return 2; }
