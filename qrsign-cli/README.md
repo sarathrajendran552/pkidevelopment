@@ -8,22 +8,34 @@ Hypersecu HYP2003 PKI token. It talks directly to the vendor PKCS#11 module
 
 - Detect Feitian (`096e`) and Hypersecu (`2ccf`) PKI dongles through Linux sysfs.
 - Enumerate PKCS#11 slots, token flags, mechanisms, and the vendor module status.
-- List certificates, public keys, and private-key metadata.
+- List certificates, public keys, private-key metadata, and `CKO_DATA`
+  object identities (`objects --class data`).
+- Safely delete or relabel one object at a time (`object delete`,
+  `object set-label`) with dry-run and exact-confirmation safeguards.
+- Store, read, and delete persistent `CKO_DATA` objects (`data put/get/delete`),
+  including binary values, optional `CKA_APPLICATION`, public/private access,
+  and in-place replacement.
 - Show full X.509 details, print PEM, or write decoded DER.
 - Import certificates from PEM, base64 DER, raw DER, a file, or stdin.
 - Match an imported certificate to an on-token RSA public key by CKA_ID or RSA
   modulus.
-- Export the token's RSA public key as an X.509 SubjectPublicKeyInfo in PEM or
-  DER, selected by CKA_ID or label.
+- Export a token public key (RSA or EC) as an X.509 SubjectPublicKeyInfo in PEM
+  or DER, selected by CKA_ID or label, and import an external SubjectPublicKeyInfo
+  as a persistent public-key object.
 - Create a PKCS#10 certificate signing request (CSR) signed by the token key,
   ready for submission to a CA such as eMudhra.
 - Create a self-signed v3 certificate for local testing, writing it to a file
   by default and optionally importing it onto the token.
 - Generate RSA-1024 and RSA-2048 keypairs on the token.
 - Generate EC keypairs when the loaded module advertises
-  `CKM_EC_KEY_PAIR_GEN`.
+  `CKM_EC_KEY_PAIR_GEN` (only P-256 is usable on the tested HYP2003 firmware).
 - Explain why private-key import is not supported by this token.
-- Sign text with a token private key using PKCS#1 v1.5 mechanisms.
+- Sign text with a token private key using PKCS#1 v1.5 or ECDSA (P-256)
+  mechanisms, verify signatures with a token public key or an external
+  SubjectPublicKeyInfo file, and compute/verify HMAC-SHA1/256/384 MACs with
+  token-stored secret keys.
+- Compute a token-side SHA-256 digest (`digest`) and generate random bytes on
+  the token (`random`).
 - Encrypt small payloads with a token RSA public key and decrypt them with the
   matching token private key, using `CKM_RSA_PKCS` (PKCS#1 v1.5), on modules
   that implement RSA encryption.
@@ -35,6 +47,14 @@ Hypersecu HYP2003 PKI token. It talks directly to the vendor PKCS#11 module
 - Read vendor PIN retry counters and raw PIN flags with `EP_GetPinInfo`.
 - Change the token label with `EP_SetTokenLabel` without reinitializing the
   token or erasing keys and certificates.
+- Read and change the token inactivity timeout with `EP_GetTokenTimeout` /
+  `EP_SetTokenTimeout` (`token timeout get/set`; set requires a user PIN and
+  `--yes`).
+- Read the vendor token-state buffer with `EP_GetTokenState` as raw hex plus
+  clearly labeled best-effort interpretations (`token state`).
+- Attempt vendor device metadata through `EP_GetDevInfo` (`token devinfo`);
+  the tested firmware ships this as a stub, so the command reports
+  `vendor_devinfo_unavailable` instead of fabricating fields.
 - Initialize the token through `C_InitToken` behind an exact destructive
   confirmation guard.
 - Emit human-readable output or machine-readable JSON with `--json`.
@@ -47,7 +67,7 @@ project:
 
 | File | Responsibility |
 | --- | --- |
-| `src/token.rs` | PKCS#11 operations plus the vendor auxiliary calls `EP_SetTokenLabel` and `EP_GetPinInfo`, RSA `CKM_RSA_PKCS` and AES `CKM_AES_CBC_PAD` encrypt/decrypt helpers. |
+| `src/token.rs` | PKCS#11 operations (including `CKO_DATA` lifecycle and object delete/relabel) plus the vendor auxiliary calls `EP_SetTokenLabel`, `EP_GetPinInfo`, `EP_SetTokenTimeout`, `EP_GetTokenTimeout`, `EP_GetTokenState`, and `EP_GetDevInfo`; RSA `CKM_RSA_PKCS` and AES `CKM_AES_CBC_PAD` encrypt/decrypt helpers. |
 | `src/cert.rs` | X.509 parsing, PEM, base64, and DER helpers. |
 | `src/usb.rs` | Linux sysfs detection for Feitian and Hypersecu dongles. |
 | `src/error.rs` | CLI error codes, hints, and PKCS#11 error mapping with no HTTP dependency. |
@@ -164,6 +184,25 @@ QRSIGN_PIN='<TOKEN_USER_PIN>' ./target/release/qrsign-cli objects
 # Rename the token without erasing keys or certificates. Use the SO PIN when
 # the user PIN is unavailable or when the token allows SO authorization.
 ./target/release/qrsign-cli token label "My Token" --role so
+
+# Store a private CKO_DATA object (value from stdin, a file, or --value).
+printf 'hello token' | ./target/release/qrsign-cli data put \
+  --label "demo-note" --application "demo-app"
+
+# Read it back (base64 on stdout, or raw bytes with --out).
+./target/release/qrsign-cli data get --label "demo-note" \
+  --application "demo-app" --out note.bin
+
+# Delete it after reviewing --dry-run; --yes is required to actually delete.
+./target/release/qrsign-cli data delete --label "demo-note" \
+  --application "demo-app" --dry-run
+./target/release/qrsign-cli data delete --label "demo-note" \
+  --application "demo-app" --yes
+
+# Vendor token metadata (all read-only without login except timeout set).
+./target/release/qrsign-cli token timeout get
+./target/release/qrsign-cli token state
+./target/release/qrsign-cli token timeout set --seconds 60 --yes
 ```
 
 Do not put a real PIN in a shell command if you can avoid it. See
@@ -205,20 +244,26 @@ output. Commands that read or write token objects do need it and return a
 qrsign-cli [--module <PATH>] [--json] <COMMAND>
 
 Commands:
-  devices  List detected Feitian/Hypersecu USB dongles
-  info     Show module, USB dongle, and PKCS#11 slot overview
-  slots    List PKCS#11 slots and token status
-  objects  List certificates, public keys, and private keys
-  curves   List EC curves accepted by `keygen ec`
-  cert     Certificate operations: list, show, import, csr, self-sign
-  keygen   Key operations: rsa, ec, import-private
-  key      Public-key operations: export
-  sign     Sign a text message with a token private key
-  encrypt  Encrypt with a token RSA public key or AES secret key
-  decrypt  Decrypt with a token RSA private key or AES secret key
-  pin      PIN management: change, info
-  token    Token metadata operations: label
-  init     Destructively initialize the token
+  devices       List detected Feitian/Hypersecu USB dongles
+  info          Show module, USB dongle, and PKCS#11 slot overview
+  slots         List PKCS#11 slots and token status
+  capabilities  Show advertised, tested, and CLI-exposed mechanisms (three-state report)
+  objects       List certificates, public keys, private keys, and data objects
+  object        Safe object lifecycle operations: delete, set-label
+  data          Store, retrieve, and delete CKO_DATA objects
+  curves        List EC curves accepted by `keygen ec`
+  cert          Certificate operations: list, show, import, csr, self-sign
+  keygen        Key operations: rsa, ec, aes, hmac, import-private
+  key           Public-key operations: export, import-public
+  sign          Sign a text message with a token private key or HMAC key
+  verify        Verify a signature with a token key or an external public key
+  encrypt       Encrypt with a token RSA public key or AES secret key
+  decrypt       Decrypt with a token RSA private key or AES secret key
+  pin           PIN management: change, info
+  token         Token metadata operations: label, devinfo, timeout, state
+  digest        Compute a token-side hash (only CKM_SHA256 works on this firmware; PIN required)
+  random        Generate random bytes from the token's C_GenerateRandom
+  init          Destructively initialize the token
 ```
 
 All commands accept the global `--json` flag. The slot defaults to `1` for
@@ -272,6 +317,66 @@ token flags, advertised mechanisms, and whether EC key generation is advertised.
 
 `--json` prints an array of `SlotSummary` objects.
 
+### `capabilities`
+
+```bash
+qrsign-cli capabilities
+qrsign-cli capabilities --slot 1 --json
+```
+
+Produces a three-state report for every catalogued mechanism:
+**advertised** (live `C_GetMechanismList`), **tested** (whether this project's
+hardware tests exercised it, with `pass`/`fail` and a dated note), and
+**CLI-exposed** (whether `qrsign-cli` provides a subcommand/flag for it). It
+also prints the live advertised count, the historical documented count, and a
+`discrepancy_note`, because the firmware both advertises unimplemented
+mechanisms (PSS/OAEP) and implements unadvertised ones (SHA-256/384 HMAC).
+
+The generated table for the tested firmware is included in
+[Capabilities table](#capabilities-table).
+
+`--json` emits `{slot_id, token_label, advertised_count, documented_count,
+discrepancy_note, mechanisms: [...]}`.
+
+### Capabilities table
+
+Generated from `qrsign-cli capabilities --json` against the tested token on
+2026-12-26. Counts: 23 advertised live, 42 documented historically, 21
+advertised-and-tested rows (11 pass, 13 fail across all tested rows), and 17
+CLI-exposed mechanism rows (some non-exposed rows such as raw `CKM_ECDSA` are
+used internally by the CLI).
+
+> docs/pki-summary.md documents 42 mechanisms (39 from the historical `pkcs11-tool -M` output plus three HMAC mechanisms found by live probing on 2026-12-26), but live C_GetMechanismList on this module/firmware returns 23. This report treats the live enumeration as authoritative; the historical tool output was not reproducible in this environment.
+
+| Mechanism | Advertised | Tested | CLI | Detail |
+| --- | :-: | :-: | :-: | --- |
+| `CKM_AES_CBC` | yes | no | no | CBC with caller-supplied IV is not wrapped by the CLI; CBC-PAD is the supported path. |
+| `CKM_AES_CBC_PAD` | yes | pass | yes | CLI: `encrypt/decrypt --mechanism aes-cbc-pad`<br>Live encrypt/decrypt round-trip verified on 2026-12-25. |
+| `CKM_AES_ECB` | yes | no | no | Deliberately not exposed: ECB has no semantic security. |
+| `CKM_AES_KEY_GEN` | yes | pass | yes | CLI: `keygen aes`<br>Persistent 256-bit AES key generated, round-tripped, and deleted in the live hardware harness on 2026-12-25. |
+| `CKM_ECDSA` | yes | pass | no | Live on 2026-12-25: P-256 sign/verify round-trip and OpenSSL interop passed. Raw mechanism takes a pre-hash, so the CLI hashes locally and calls this internally; kept out of the public surface to avoid caller-prehash misuse. |
+| `CKM_ECDSA_SHA256` | yes | fail | yes | CLI: `sign --mechanism sha256-ecdsa`<br>Advertised by C_GetMechanismList, but SignInit returned CKR_GENERAL_ERROR live on 2026-12-25; the CLI implements sha256-ecdsa by hashing locally and calling raw CKM_ECDSA instead. |
+| `CKM_ECDSA_SHA384` | yes | fail | yes | CLI: `sign --mechanism sha384-ecdsa`<br>Advertised by C_GetMechanismList, but SignInit returned CKR_GENERAL_ERROR live on 2026-12-25. The CLI rejects sha384-ecdsa over P-256 up front (hash/curve width mismatch). |
+| `CKM_ECDSA_SHA512` | yes | fail | yes | CLI: `sign --mechanism sha512-ecdsa`<br>Advertised by C_GetMechanismList, but SignInit returned CKR_GENERAL_ERROR live on 2026-12-25. The CLI rejects sha512-ecdsa over P-256 up front (hash/curve width mismatch). |
+| `CKM_EC_KEY_PAIR_GEN` | yes | pass | yes | CLI: `keygen ec`<br>P-256 keypair generated and pair-deleted live on 2026-12-25 (baseline memory restored). P-384/P-521 keygen returned CKR_ARGUMENTS_BAD on this firmware. |
+| `CKM_GENERIC_SECRET_KEY_GEN` | yes | pass | yes | CLI: `keygen hmac`<br>32-byte secret key generated, used for HMAC sign/verify, and deleted in the live hardware harness on 2026-12-26. |
+| `CKM_RSA_PKCS` | yes | fail | yes | CLI: `encrypt/decrypt --mechanism rsa-pkcs`<br>EncryptInit returned CKR_GENERAL_ERROR live on 2026-12-25; decryption is also documented as broken on this module. |
+| `CKM_RSA_PKCS_KEY_PAIR_GEN` | yes | pass | yes | CLI: `keygen rsa`<br>2048-bit RSA keypair generated, signed with SHA256-RSA-PKCS, and pair-deleted in the live hardware harness on 2026-12-25. |
+| `CKM_RSA_PKCS_OAEP` | yes | fail | no | Advertised but unimplemented: EncryptInit and DecryptInit both returned CKR_MECHANISM_INVALID live on 2026-12-26 (SHA-256/SHA-1 hashes, MGF1, empty and data-specified labels, token round-trip and OpenSSL-generated ciphertext). |
+| `CKM_SHA1_RSA_PKCS` | no | fail | yes | CLI: `sign --mechanism sha1-rsa-pkcs`<br>Not advertised by C_GetMechanismList; SignInit returned CKR_GENERAL_ERROR live on 2026-12-25. |
+| `CKM_SHA256` | yes | pass | yes | CLI: `digest --mechanism sha256`<br>Token-side digest matches OpenSSL SHA-256 live on 2026-12-26. |
+| `CKM_SHA256_HMAC` | no | pass | yes | CLI: `sign --mechanism sha256-hmac`<br>Not advertised by C_GetMechanismList, yet sign/verify work live on 2026-12-26: HMAC matches `openssl dgst -sha256 -mac HMAC` and token-side verify accepts its own MAC. |
+| `CKM_SHA256_RSA_PKCS` | yes | pass | yes | CLI: `sign --mechanism sha256-rsa-pkcs`<br>Live sign with an on-token RSA private key verified on 2026-12-25. |
+| `CKM_SHA256_RSA_PKCS_PSS` | yes | fail | no | Advertised but unimplemented: SignInit returned CKR_GENERAL_ERROR live on 2026-12-26 (salt 0 and 32), and VerifyInit returned CKR_GENERAL_ERROR for valid OpenSSL PSS signatures. |
+| `CKM_SHA384` | yes | fail | no | Advertised but unimplemented for digesting: DigestInit returned CKR_GENERAL_ERROR live on 2026-12-26. The CLI rejects sha384 locally with a firmware-bug hint. |
+| `CKM_SHA384_HMAC` | no | pass | yes | CLI: `sign --mechanism sha384-hmac`<br>Not advertised by C_GetMechanismList, yet sign/verify work live on 2026-12-26: HMAC matches `openssl dgst -sha384 -mac HMAC` and token-side verify accepts its own MAC. |
+| `CKM_SHA384_RSA_PKCS` | yes | fail | yes | CLI: `sign --mechanism sha384-rsa-pkcs`<br>Sign returned CKR_DEVICE_ERROR live on 2026-12-25 even though the mechanism is advertised. |
+| `CKM_SHA384_RSA_PKCS_PSS` | yes | fail | no | Advertised but unimplemented: SignInit returned CKR_GENERAL_ERROR live on 2026-12-26 (salt 48). |
+| `CKM_SHA512` | yes | fail | no | Advertised but unimplemented for digesting: DigestInit returned CKR_GENERAL_ERROR live on 2026-12-26. The CLI rejects sha512 locally with a firmware-bug hint. |
+| `CKM_SHA512_RSA_PKCS` | yes | fail | yes | CLI: `sign --mechanism sha512-rsa-pkcs`<br>Sign returned CKR_DEVICE_ERROR live on 2026-12-25 even though the mechanism is advertised. |
+| `CKM_SHA512_RSA_PKCS_PSS` | yes | fail | no | Advertised but unimplemented: SignInit returned CKR_GENERAL_ERROR live on 2026-12-26 (salt 64). |
+| `CKM_SHA_1_HMAC` | yes | pass | yes | CLI: `sign --mechanism sha1-hmac`<br>Sign/verify match `openssl dgst -sha1 -mac HMAC` and token-side verify works live on 2026-12-26. The only advertised HMAC mechanism, but SHA-1 is a legacy hash: the CLI labels sha1-hmac as a fallback. |
+
 ### `objects`
 
 ```bash
@@ -281,11 +386,139 @@ qrsign-cli objects --pin '<PIN>'
 qrsign-cli objects --slot 1 --json
 ```
 
-Lists certificates, public keys, and private-key metadata.
+Lists certificates, public keys, private-key metadata, and `CKO_DATA` object
+identities. The listing is grouped in JSON as `certificates`, `public_keys`,
+`private_keys`, `secret_keys`, and `data_objects`; data objects include
+`id_hex`, `label`, `application`, and `value_len` (null on the HYP2003 module,
+which does not let `CKA_VALUE_LEN` be read for `CKO_DATA`).
 
 Without a PIN, only public objects are normally visible. With a PIN, private
 keys are visible and certificate-to-key matching is checked. The command never
 requires a PIN; it simply does less without one.
+
+Options:
+
+- `--class certificate|public-key|private-key|secret-key|data` (aliases
+  accepted): show only one object class;
+- `--slot <SLOT>`, `--pin <PIN>`, `--json`.
+
+### `object delete`
+
+```bash
+qrsign-cli object delete --id 01 --dry-run
+qrsign-cli object delete --id 01 --class public-key --yes
+qrsign-cli object delete --id 01 --pair --yes
+qrsign-cli object delete --label "Old certificate" --class certificate --yes
+```
+
+Deletes exactly one object, or an opt-in key pair. Requires login
+(`--pin`/`QRSIGN_PIN`/prompt). Select with exactly one of `--id <HEX>` or
+`--label <LABEL>`; certificates must be selected by `--id`.
+`--class certificate|public-key|private-key|secret-key|data` narrows a match
+(same IDs are often shared by a public and private key). Ambiguous selectors
+are refused with the candidate list.
+
+`--pair` also deletes the matching public/private key counterpart with the same
+`CKA_ID`, and is accepted only for key classes. `--dry-run` prints the exact
+class/CKA_ID/label references that would be deleted without modifying the
+token. Actual deletion requires `--yes`; otherwise the command returns
+`confirmation_required` with the target list in `details`. Partial failures
+report what was already deleted.
+
+JSON shape: `{slot_id, class_filter, pair_delete, dry_run, objects, deleted}`
+where `objects` is the planned/selected list and `deleted` is what was actually
+removed.
+
+### `object set-label`
+
+```bash
+qrsign-cli object set-label --id 01 --class public-key --new-label "New label"
+qrsign-cli object set-label --label "Old label" --new-label "New label"
+qrsign-cli object set-label --id 01 --new-label "New label" --json
+```
+
+Renames exactly one token object's `CKA_LABEL`. Requires login. Select with
+exactly one of `--id <HEX>` or `--label <LABEL>`, optionally narrowed by
+`--class` (useful when a public and private key share a `CKA_ID`); ambiguous or
+missing selectors are rejected. `--new-label <LABEL>` is required and must be
+1–64 bytes with no embedded NUL. The command only changes the label; it does not
+alter key material, `CKA_ID`, or other attributes.
+
+JSON shape: `{slot_id, object, old_label, new_label}` with `object` describing
+the relabelled object.
+
+### `data put`
+
+```bash
+printf 'hello' | qrsign-cli data put --label "note" --application "app"
+qrsign-cli data put --label "note" --value "hello" --public
+qrsign-cli data put --label "note" --value-file payload.bin --replace
+qrsign-cli data put --label "note" --id 71712d64617461 --value "hello" --json
+```
+
+Stores a persistent `CKO_DATA` object (`CKA_TOKEN=true`) and prints its
+`CKA_ID`, label, application, byte count, access, action, and memory estimate.
+
+The value comes from `--value <TEXT>` (raw UTF-8), `--value-file <FILE>`
+(raw binary, `-` for stdin), or stdin when neither flag is given. An empty
+value is allowed. Values over 1 KiB succeed with a `memory_warning` and a
+conservative memory estimate of `ceil(max(len,1)/1024)*1024 + 512` bytes; a
+hard precheck against the token's free public memory rejects writes that
+cannot fit with `insufficient_token_memory`.
+
+Options:
+
+- `--label <LABEL>` (required, 1–64 bytes)
+- `--id <HEX>`: explicit `CKA_ID`; omitted by default, in which case the CLI
+  generates a unique ID
+- `--application <TEXT>`: optional `CKA_APPLICATION` (1–64 bytes)
+- `--public`: store with `CKA_PRIVATE=false` so it can be read without login
+  (default is private)
+- `--replace`: update an existing object with the same label and application
+  in place; its `CKA_ID` is preserved and `CKA_VALUE`, `CKA_LABEL`,
+  `CKA_APPLICATION`, and `CKA_PRIVATE` are updated. `--id` cannot change an
+  existing object's `CKA_ID` (`data_object_id_conflict`).
+
+Uniqueness is enforced by the CLI because the token module allows duplicate
+labels and IDs: a duplicate `(label, application)` without `--replace` returns
+`data_object_exists`, an explicit `CKA_ID` collision returns
+`data_object_exists`, and replacing when several objects share the label and
+application returns `data_object_ambiguous`.
+
+### `data get`
+
+```bash
+qrsign-cli data get --label "note" --application "app"
+qrsign-cli data get --id 71712d64617461 --out note.bin
+qrsign-cli data get --label "public-note" --json   # public: no PIN required
+```
+
+Reads one `CKO_DATA` object. Select by `--id <HEX>` or `--label <LABEL>`
+(exactly one), optionally narrowed by `--application <TEXT>`. The value is
+printed as base64 on stdout with metadata on stderr, or written as raw bytes to
+`--out <FILE>`. With `--json`, the result includes `value_base64`,
+`value_bytes`, `id_hex`, `label`, `application`, and `private`.
+
+The PIN is optional: public data objects (`CKA_PRIVATE=false`) can be read
+anonymously, while private objects need `--pin`/`QRSIGN_PIN`/prompt. Missing
+objects return `data_object_not_found` (with a login hint when no PIN was
+supplied); ambiguous matches return `data_object_ambiguous` and list the
+candidates.
+
+### `data delete`
+
+```bash
+qrsign-cli data delete --label "note" --application "app" --dry-run
+qrsign-cli data delete --label "note" --application "app" --yes
+qrsign-cli data delete --id 71712d64617461 --yes --json
+```
+
+Deletes exactly one `CKO_DATA` object. Requires login (`--pin`/`QRSIGN_PIN`/
+prompt). Use `--dry-run` to list the exact object without deleting it; actual
+deletion requires `--yes` (otherwise `confirmation_required` lists the object).
+Selecting by `--id` or `--label` (optionally narrowed by `--application`) and
+refusing ambiguous matches works as in `data get`. The command is scoped to
+`CKO_DATA` only and never touches other object classes.
 
 ### `curves`
 
@@ -482,6 +715,34 @@ The private key is never exported. The token's private-key object is marked
 sensitive and non-extractable, and the vendor firmware rejects private-key
 import.
 
+### `key import-public`
+
+```bash
+qrsign-cli key import-public --in public-key.pem --label "External key"
+qrsign-cli key import-public --in public-key.der --id 01 --json
+cat public-key.pem | qrsign-cli key import-public --in - --label "External key"
+```
+
+Parses an external X.509 SubjectPublicKeyInfo (PEM or DER, RSA or EC) and stores
+it as a persistent public-key object (`CKA_TOKEN=true`, `CKA_PRIVATE=false`) so
+`verify --key-id` and `objects` can use it. It does not import a private key;
+external private keys cannot be loaded onto this token.
+
+Options:
+
+- `--in <FILE>`: required SubjectPublicKeyInfo file; `-` reads stdin;
+- `--label <LABEL>`: label for the public-key object, default
+  `Imported public key`;
+- `--id <HEX>`: explicit `CKA_ID`. May share an ID with the matching private
+  key, but must not collide with an existing public key (`object_id_exists`);
+  omit to generate a globally unique random ID;
+- `--slot <SLOT>`, `--pin <PIN>`, `--json`.
+
+EC public-key import has a module quirk: the CLI submits `CKA_EC_POINT` as the
+raw `X||Y` point without the leading `0x04` prefix because the vendor module
+prepends it; the token then stores the standard 65-byte point. The imported
+object reads back as `04||X||Y`.
+
 ### `keygen rsa`
 
 ```bash
@@ -519,6 +780,36 @@ not advertised. Older vendor modules or firmware may still return
 `CKR_DEVICE_ERROR`; the CLI reports that as `ec_unsupported`. Use RSA when EC is
 unavailable.
 
+On the tested HYP2003 firmware **only P-256 works**: P-384 and P-521 key
+generation fails with `CKR_ARGUMENTS_BAD`, and imported P-384/P-521 public keys
+then fail `C_VerifyInit` with `CKR_GENERAL_ERROR`. ECDSA signatures use
+locally computed hashes with raw `CKM_ECDSA`; the module advertises
+`CKM_ECDSA_SHA256/384/512` but rejects them at `C_SignInit`.
+
+### `keygen aes`
+
+```bash
+qrsign-cli keygen aes --label "CLI AES" --bits 256
+qrsign-cli keygen aes --label "CLI AES" --bits 128 --id 0a0b --json
+```
+
+Generates a persistent AES key on the token with `CKM_AES_KEY_GEN` for
+`encrypt`/`decrypt --mechanism aes-cbc-pad` (the working encryption path on
+HYP2003 Linux). The key is created with `CKA_TOKEN=true`,
+`CKA_PRIVATE=false`, and `CKA_SENSITIVE=true`, so encryption works
+anonymously but the key value cannot be read out. Decryption of a persistent
+AES key requires the user PIN on this module.
+
+Options:
+
+- `--label <LABEL>`: label for the key object, default `AES key`;
+- `--id <HEX>`: explicit CKA_ID; omit to generate a random one;
+- `--bits <BITS>`: `128` or `256`, default `256`;
+- `--slot <SLOT>`, `--pin <PIN>`, `--json`.
+
+The token caps persistent AES keys at 10. The result includes `id_hex`,
+`key_type`, `key_bits`, `mechanism`, and an optional `memory_warning`.
+
 ### `keygen import-private`
 
 ```bash
@@ -529,6 +820,32 @@ This command exists to document the limitation. It always returns
 `private_key_import_unsupported` with exit status `1`. The vendor firmware
 rejects externally generated private keys with `CKR_TEMPLATE_INCONSISTENT`.
 Only certificates can be imported onto the token.
+
+### `keygen hmac`
+
+```bash
+qrsign-cli keygen hmac --label "HMAC key"
+qrsign-cli keygen hmac --label "HMAC key" --bytes 64
+qrsign-cli keygen hmac --label "HMAC key" --id 0a0b --json
+```
+
+Generates a persistent `CKK_GENERIC_SECRET` key on the token with
+`CKM_GENERIC_SECRET_KEY_GEN` for token-side HMAC signing and verification. The
+key value is generated on the token (`CKA_SENSITIVE=true`) and cannot be read
+out; the CLI deliberately has no secret-key import command.
+
+Options:
+
+- `--label <LABEL>`: label for the key object, default `HMAC key`;
+- `--id <HEX>`: explicit CKA_ID; omit to generate a random one (printed as
+  `id_hex`);
+- `--bytes <BYTES>`: key size in bytes, default `32`, accepted range `16`–`64`;
+- `--slot <SLOT>`, `--pin <PIN>`, `--json`.
+
+The bundled HYP2003 module advertises only `CKM_SHA_1_HMAC`, but live testing
+(2026-12-26) shows `CKM_SHA256_HMAC` and `CKM_SHA384_HMAC` work too. Sign and
+verify with `sign`/`verify --mechanism sha256-hmac` (primary),
+`sha384-hmac`, or `sha1-hmac` (fallback).
 
 ### `sign`
 
@@ -542,13 +859,26 @@ qrsign-cli sign --key-id 01 --message "hello" --json
 
 Options:
 
-- `--key-id <HEX>`: required CKA_ID of the private key;
+- `--key-id <HEX>`: required CKA_ID of the private key (or of the HMAC secret
+  key for the `*-hmac` mechanisms);
 - `--mechanism`: `sha256-rsa-pkcs` (default), `sha1-rsa-pkcs`,
-  `sha384-rsa-pkcs`, or `sha512-rsa-pkcs`;
+  `sha384-rsa-pkcs`, `sha512-rsa-pkcs`, `sha256-ecdsa`, `sha384-ecdsa`,
+  `sha512-ecdsa`, `sha256-hmac`, `sha384-hmac`, or `sha1-hmac`;
 - `--message <TEXT>` or `--message-file <FILE>`; use `-` for stdin; if neither
   is given, read stdin;
 - `--signature-out <FILE>`: write the raw signature bytes instead of base64;
+- `--format <p1363|der>`: ECDSA signature encoding only (default `p1363`; the
+  token natively emits P1363 `r||s`); rejected for RSA and HMAC;
 - `--pin`, `--slot`, `--json`.
+
+ECDSA (on HYP2003 only P-256 works; `sha256-ecdsa` is the matching
+mechanism) is computed by hashing locally and calling the token's raw
+`CKM_ECDSA`. HMAC mechanisms pass the raw message to the token and return the
+MAC bytes with `signature_format: "raw"`; use `verify --key-id <HMAC key id>
+--mechanism sha256-hmac --signature-file ... --pin` for HMAC verification
+(HMAC verification requires a logged-in session; `--pubkey` is rejected).
+`sha512-hmac` is not exposed: the HYP2003 token signs it correctly but its own
+`C_Verify` rejects the 64-byte MAC.
 
 By default the raw signature is emitted as base64 on stdout and diagnostic
 metadata is written to stderr. This keeps the command pipe-friendly:
@@ -566,6 +896,83 @@ openssl dgst -sha256 -verify pub.pem -signature signature.sig message.txt
 ```
 
 The CLI signs UTF-8 text. It is not a binary-signing tool.
+
+### `verify`
+
+```bash
+qrsign-cli verify --key-id 01 --message "hello" --signature-file hello.sig
+qrsign-cli verify --pubkey public-key.pem --message "hello" \
+  --signature-file hello.sig --mechanism sha256-ecdsa --signature-format der
+qrsign-cli verify --key-id 01 --message "hello" --signature-file mac.bin \
+  --mechanism sha256-hmac --pin
+qrsign-cli verify --key-id 01 --message-file msg.bin \
+  --signature-file sig.bin --signature-format der --json
+```
+
+Verifies a raw signature/MAC file with a token key or an external
+SubjectPublicKeyInfo. Successful verification prints the mechanism, key source,
+message SHA-256, signature format/length, and `verified: true` in JSON. A
+rejected signature exits non-zero (ECDSA returns `CKR_SIGNATURE_INVALID` →
+`signature_invalid`; RSA validation failures surface as the token's
+non-standard `CKR_GENERAL_ERROR` instead).
+
+Options:
+
+- `--key-id <HEX>` **or** `--pubkey <FILE>` (exactly one): a token key, or an
+  external SPKI PEM/DER file loaded as a session-only object;
+- `--mechanism`: `sha256-rsa-pkcs` (default), `sha1-rsa-pkcs`,
+  `sha384-rsa-pkcs`, `sha512-rsa-pkcs`, `sha256-ecdsa`, `sha384-ecdsa`,
+  `sha512-ecdsa`, `sha256-hmac`, `sha384-hmac`, or `sha1-hmac`;
+- `--message <TEXT>` or `--message-file <FILE>`; use `-` for stdin; if neither
+  is given, read stdin;
+- `--signature-file <FILE>`: required file containing the raw signature/MAC
+  bytes (not base64);
+- `--signature-format <p1363|der>`: ECDSA only, default `p1363`; describes the
+  encoding of the supplied signature file. Rejected for RSA and HMAC, whose
+  formats are fixed (PKCS#1 v1.5 and raw MAC bytes);
+- `--pin`, `--slot`, `--json`.
+
+Token public-key verification needs no login; `--pubkey` verification is
+session-local and needs no login either. HMAC verification needs the user PIN
+(logged-in session) and rejects `--pubkey` with `invalid_verify_key`. For
+ECDSA, the CLI hashes locally and calls raw `CKM_ECDSA`; for RSA-PKCS it calls
+`CKM_SHA*_RSA_PKCS`; only P-256 works on HYP2003.
+
+JSON shape: `{slot_id, key_source, key_id_hex, mechanism, message_sha256,
+signature_format, signature_bytes, verified}`.
+
+### `digest`
+
+```bash
+qrsign-cli digest --message "hello"
+qrsign-cli digest --message-file payload.bin --json
+printf 'hello' | qrsign-cli digest
+```
+
+Computes a hash on the token with `C_Digest`. Only `--mechanism sha256`
+(default) is implemented on the HYP2003 firmware: `sha384` and `sha512` are
+advertised by the module but fail at `C_DigestInit` with `CKR_GENERAL_ERROR`,
+so the CLI rejects them locally with an `invalid_mechanism` error and a hint.
+Output is lowercase hex on stdout (`digest_hex` in JSON).
+
+A user PIN is required (`--pin` or `QRSIGN_PIN`) even though no key is
+involved: the module rejects `C_DigestInit` from an anonymous session with
+`CKR_USER_NOT_LOGGED_IN`. Input comes from `--message`, `--message-file`, or
+stdin; raw binary input is allowed.
+
+### `random`
+
+```bash
+qrsign-cli random
+qrsign-cli random --length 16
+qrsign-cli random --length 32 --out random.bin
+qrsign-cli random --length 64 --json
+```
+
+Generates random bytes on the token with `C_GenerateRandom` (no PIN needed).
+`--length` defaults to `32` and must be between `1` and `1024` bytes. The
+default output is lowercase hex on stdout (`random_hex` and `length` in
+JSON); `--out <FILE>` writes the raw bytes to a file instead.
 
 ### `encrypt`
 
@@ -653,10 +1060,13 @@ base64 -d secret.b64 > secret.out
 ### AES encryption (recommended on HYP2003 Linux)
 
 Some vendor modules advertise `CKM_RSA_PKCS` for signing only and return
-`CKR_GENERAL_ERROR` from `C_EncryptInit`; `CKM_RSA_PKCS_OAEP` is advertised but
-rejected for real RSA keys. If `pkcs11-tool -M` shows `RSA-PKCS` without
-`encrypt`/`decrypt`, use token-backed AES instead. On the HYP2003 Linux module
-AES-CBC-PAD is real hardware crypto.
+`CKR_GENERAL_ERROR` from `C_EncryptInit`; `CKM_RSA_PKCS_OAEP` is advertised
+but not implemented (live-tested 2026-12-26: `C_EncryptInit` and
+`C_DecryptInit` both return `CKR_MECHANISM_INVALID`), and the advertised
+`CKM_SHA{256,384,512}_RSA_PKCS_PSS` signing mechanisms fail the same way.
+If `pkcs11-tool -M` shows `RSA-PKCS` without `encrypt`/`decrypt`, use
+token-backed AES instead. On the HYP2003 Linux module AES-CBC-PAD is real
+hardware crypto.
 
 Create a persistent AES key once (this needs the user PIN):
 
@@ -832,6 +1242,77 @@ This is a vendor extension, not a standard PKCS#11 operation. It depends on
 does not export that symbol or does not implement `EP_SetTokenLabel` fails with
 `vendor_extension_unsupported`.
 
+### `token devinfo`
+
+```bash
+qrsign-cli token devinfo
+qrsign-cli token devinfo --json
+```
+
+Calls the vendor `EP_GetDevInfo` auxiliary function and, when the firmware
+populates the structure, reports the struct version, product type, frequency,
+hardware version, ATR, date, serial number, and total user space.
+
+On the tested HYP2003 firmware the function is a **stub**: it returns `CKR_OK`
+without writing the `AUX_DEV_INFO` structure. Rather than print fabricated zero
+fields, the command fails with:
+
+```text
+error[vendor_devinfo_unavailable]: EP_GetDevInfo returned CKR_OK without populating the device-info structure.
+```
+
+The command is read-only and takes only `--slot <SLOT>` and the global `--json`.
+
+### `token timeout get`
+
+```bash
+qrsign-cli token timeout get
+qrsign-cli token timeout get --json
+```
+
+Reads the token inactivity timeout through `EP_GetTokenTimeout` and reports it
+in milliseconds and seconds. Read-only and needs no login. On the tested
+firmware the default is `0` (no timeout).
+
+### `token timeout set`
+
+```bash
+qrsign-cli token timeout set --seconds 60 --yes
+qrsign-cli token timeout set --milliseconds 30000 --yes --json
+qrsign-cli token timeout set --seconds 0 --yes    # disable / restore
+```
+
+Changes the token inactivity timeout through `EP_SetTokenTimeout`. Accepts
+exactly one of `--seconds <N>` or `--milliseconds <MS>` (`0` is valid).
+
+Even though the vendor write call itself accepts writes without login on the
+tested firmware, this CLI deliberately requires an authenticated user PIN
+session (`--pin`/`QRSIGN_PIN`/prompt) **and** `--yes`. Without `--yes` the
+command fails with `confirmation_required`; without a PIN it fails with
+`pin_required`. The result reports previous, requested, and actual timeout
+values (read back after the write) and whether the value changed.
+
+### `token state`
+
+```bash
+qrsign-cli token state
+qrsign-cli token state --json
+```
+
+Reads the vendor token-state buffer through `EP_GetTokenState` (with
+`bTimeout=true`, as the firmware requires). The buffer layout is undocumented,
+so the output always includes the raw bytes and labels anything derived from
+them as best-effort:
+
+- `raw_hex`, `raw_len`
+- `ascii_preview`, `utf8_text` (only when printable UTF-8), and
+  `little_endian_u64` (only for an 8-byte buffer)
+- `note` stating that the layout is undocumented
+
+On the tested firmware the length query returns 8 bytes and the live value is
+`0200000000000000` (little-endian `2`, from `Slot::IsTokenTimeout()`). The
+command is read-only and needs no login.
+
 ### `init`
 
 ```bash
@@ -890,20 +1371,25 @@ Environment variables:
 
 | Variable | Used by |
 | --- | --- |
-| `QRSIGN_PIN` | User PIN for `objects`, `cert list`, `cert show`, `cert import`, `keygen rsa/ec/aes`, `sign`, RSA and AES `decrypt`, AES `encrypt` (optional), and `token label --role user` |
+| `QRSIGN_PIN` | User PIN for `objects`, `cert list`, `cert show`, `cert import`, `keygen rsa/ec/aes`, `keygen hmac`, `sign`, `verify` (when needed), `digest`, `object`, `data put/get/delete`, `token timeout set`, RSA and AES `decrypt`, AES `encrypt` (optional), and `token label --role user` |
 | `QRSIGN_OLD_PIN` | Current PIN for `pin change` (falls back to `QRSIGN_PIN`) |
 | `QRSIGN_NEW_PIN` | New PIN for `pin change`, and fallback for the new user PIN in `init` |
 | `QRSIGN_SO_PIN` | Current SO PIN for `init` (or SO PIN for a blank token), and preferred SO PIN for `token label --role so` |
 | `QRSIGN_USER_PIN` | New user PIN for `init` |
 | `QRSIGN_PKCS11_MODULE` | PKCS#11 module path |
 
-`pin info` needs no PIN. `token label` uses `--pin` with the selected `--role`;
-it reads `QRSIGN_PIN` for `user` and `QRSIGN_SO_PIN` (then `QRSIGN_PIN`) for
-`so`.
+`pin info`, `token devinfo`, `token timeout get`, `token state`, `token
+label` (with an explicit PIN), and `random` need no PIN. `token label` uses
+`--pin` with the selected `--role`; it reads `QRSIGN_PIN` for `user` and
+`QRSIGN_SO_PIN` (then `QRSIGN_PIN`) for `so`.
 
-Optional PIN commands (`objects`, `cert list`, `cert show`) do not prompt when
-the PIN is omitted; they simply list public data. Set `QRSIGN_PIN` or pass
-`--pin` when you want private-key visibility or matching.
+`token timeout set` always requires the user PIN (and `--yes`) even though the
+vendor write call works without login on this firmware.
+
+Optional PIN commands (`objects`, `cert list`, `cert show`, `data get`) do not
+prompt when the PIN is omitted; they simply list or read public data. Set
+`QRSIGN_PIN` or pass `--pin` when you want private-key visibility, matching, or
+to read private data objects.
 
 If the token rejects a PIN, stop after the first failure. Repeated wrong
 attempts can lock the token. Use the vendor/PUK recovery procedure or the
@@ -938,18 +1424,27 @@ The exact object shapes follow the serializable structs in `src/token.rs`:
 | `devices` | array of USB dongle objects |
 | `info` | module status, USB array, slot array |
 | `slots` | array of slot summaries |
-| `objects` | object inventory with certificates, public keys, private keys, warnings |
+| `objects` | object inventory with certificates, public keys, private keys, secret keys, data objects (`id_hex`, `label`, `application`, `value_len`), warnings |
+| `object delete` | dry-run/result with exact object refs and `deleted` |
+| `object set-label` | old/new label and the updated object ref |
+| `data put` | `{slot_id, id_hex, label, application, value_bytes, private, replaced_existing, memory_estimate_bytes, memory_warning}` |
+| `data get` | `{slot_id, id_hex, label, application, private, value_base64, value_bytes}` |
+| `data delete` | `{slot_id, dry_run, objects, deleted}` |
 | `curves` | array of `{name, oid, bits}` |
 | `cert list` | certificate list with `pin_used` and warnings |
 | `cert show` | `{pin_used, certificate}` |
 | `cert import` | certificate import result |
-| `keygen rsa/ec/aes` | key generation result |
+| `keygen rsa/ec/aes/hmac` | key generation result |
 | `sign` | signature result including `signature_base64`, `message_sha256`, mechanism, key ID |
 | `encrypt` | encryption result including `ciphertext_base64`, `plaintext_bytes`, `ciphertext_bytes`, mechanism, key ID |
 | `decrypt` | decryption result including `plaintext_base64`, `ciphertext_bytes`, `plaintext_bytes`, mechanism, key ID |
 | `pin change` | PIN change result |
 | `pin info` | vendor PIN retry counters, raw `pin_flags`, and `pin_flags_hex` |
 | `token label` | old/new token label, role, and whether the label changed |
+| `token devinfo` | device-info fields (or the `vendor_devinfo_unavailable` error) |
+| `token timeout get` | `{slot_id, timeout_ms, timeout_seconds}` |
+| `token timeout set` | `{slot_id, previous_timeout_ms/seconds, requested_timeout_ms/seconds, timeout_ms/seconds, changed}` |
+| `token state` | `{slot_id, b_timeout, raw_len, raw_hex, ascii_preview, utf8_text, little_endian_u64, note}` |
 | `init` | token initialization result |
 
 `--json` and `--pem` cannot be combined for `cert show`.
@@ -967,21 +1462,44 @@ error[pin_incorrect]: Logging in with the user PIN: The token rejected the PIN.
 Common error codes include:
 
 - `module_not_found`, `module_load_failed`
-- `pin_required`, `pin_prompt_failed`, `pin_incorrect`, `pin_locked`
-- `login_required`, `token_not_present`, `already_logged_in`
-- `mechanism_unsupported`, `template_inconsistent`, `token_general_error`
-- `invalid_object_id`, `object_id_exists`, `invalid_key_size`, `invalid_curve`
-- `certificate_exists`, `certificate_not_found`, `certificate_ambiguous`
-- `private_key_import_unsupported`
-- `empty_plaintext`, `empty_ciphertext`, `payload_too_large`,
-  `invalid_ciphertext`, `invalid_ciphertext_length`, `data_length_invalid`,
-  `key_type_inconsistent`
+- `pin_required`, `pin_prompt_failed`, `pin_incorrect`, `pin_locked`,
+  `pin_mismatch`, `pin_not_initialized`, `invalid_pin`, `invalid_pin_length`,
+  `pin_expired`
+- `login_required`, `token_not_present`, `already_logged_in`, `missing_pin`
+- `mechanism_unsupported`, `invalid_mechanism`, `template_inconsistent`,
+  `token_general_error`, `invalid_slot`, `invalid_message`, `empty_input`,
+  `empty_message`
+- `invalid_object_id`, `object_id_exists`, `object_not_found`,
+  `object_ambiguous`, `object_selector_required`, `invalid_object_class`,
+  `conflicting_selector`, `certificate_delete_requires_id`,
+  `counterpart_ambiguous`
+- `invalid_key_size`, `invalid_curve`, `ec_unsupported`,
+  `unsupported_curve`, `unsupported_key_type`, `invalid_public_key`,
+  `invalid_ec_point`, `invalid_pem`, `invalid_certificate`,
+  `invalid_certificate_input`, `invalid_subject`, `invalid_validity`,
+  `invalid_index`, `invalid_length`, `invalid_role`, `ec_params_missing`,
+  `hash_curve_mismatch`, `key_type_mismatch`, `key_type_missing`,
+  `key_usage_unsupported`, `unsupported_public_key`, `subject_required`
+- `certificate_exists`, `certificate_not_found`, `certificate_ambiguous`,
+  `certificate_empty`, `certificate_not_parsed`, `certificate_build_failed`,
+  `csr_build_failed`, `pki_build_failed`, `public_key_export_failed`
+- `private_key_import_unsupported`, `key_not_found`, `public_key_not_found`,
+  `missing_public_key`, `matching_key_not_found`
+- `data_object_not_found`, `data_object_exists`, `data_object_ambiguous`,
+  `data_object_id_conflict`, `data_selector_required`,
+  `invalid_application`, `application_too_long`, `insufficient_token_memory`,
+  `data_value_unavailable`
+- `invalid_timeout`, `conflicting_timeout`, `timeout_required`
+- `vendor_devinfo_unavailable`
+- `empty_plaintext`, `empty_ciphertext`, `empty_signature`,
+  `payload_too_large`, `invalid_ciphertext`, `invalid_ciphertext_length`,
+  `data_length_invalid`, `key_type_inconsistent`, `invalid_verify_key`,
+  `invalid_signature`, `invalid_signature_format`
 - `confirmation_required`, `conflicting_output`, `conflicting_format`
 - `user_pin_init_failed` when `C_InitToken` completed but `C_InitPIN` did not
 - `vendor_module_load_failed`, `vendor_extension_unsupported`,
   `vendor_extension_failed`, `vendor_extension_error`, `vendor_arguments_bad`
-- `invalid_token_label`, `label_required`, `label_too_long`, `invalid_pin`,
-  `pin_expired`
+- `invalid_token_label`, `label_required`, `label_too_long`
 - `file_read_error`, `file_write_error`, `stdin_read_error`
 
 Exit statuses:
@@ -1017,20 +1535,43 @@ including after the vendor module has been loaded, so piping into tools such as
 - Certificates can be imported as PEM, base64 DER, or raw DER.
 - Without a PIN, certificate listing is public and private-key matching is not
   checked. This is reported explicitly so it is not confused with “no key”.
-- There is deliberately no object-delete command in the CLI. Temporary test
-  objects should be removed with a separate, explicitly reviewed PKCS#11
-  helper.
+- Object deletion is intentionally narrow (`object delete` and `data delete`):
+  each selects one object by `--id` or `--label`, refuses ambiguous matches,
+  shows the exact class/CKA_ID/label references, supports `--dry-run`, and
+  requires `--yes` to delete. `object delete --pair` is an explicit opt-in for
+  removing a matching public/private keypair together. The baseline token
+  contents should not be deleted casually.
+- `CKO_DATA` storage is allocated in coarse 1 KiB chunks (about 1.5 KiB per
+  object including overhead). `data put` warns above 1 KiB, estimates memory,
+  and refuses values that exceed the reported free public memory. The module
+  does not enforce data-object uniqueness, so the CLI enforces
+  `(label, application)` uniqueness client-side.
+- `CKO_DATA` objects stored with `--public` (`CKA_PRIVATE=false`) are readable
+  (and on this module writable) without login. Use the default private mode for
+  sensitive or integrity-sensitive data. `CKA_VALUE_LEN` is not readable for
+  `CKO_DATA` on this module, so `objects --class data` shows `value_len: null`;
+  use `data get` to learn the actual byte count.
+- `token devinfo` cannot return real device metadata on the tested firmware
+  because `EP_GetDevInfo` is a stub that leaves the buffer untouched; the
+  command reports `vendor_devinfo_unavailable` instead of fabricated zeros.
+  `token state` interprets an undocumented 8-byte buffer, so treat its derived
+  fields as best-effort hints and rely on `raw_hex`.
 
 ## Vendor extension notes
 
-`pin info` and `token label` use the Feitian/HYP2003 vendor auxiliary API rather
-than standard PKCS#11. The CLI loads the module's `E_GetAuxFunctionList` symbol,
+`pin info`, `token label`, `token timeout get/set`, `token state`, and
+`token devinfo` use the Feitian/HYP2003 vendor auxiliary API rather than
+standard PKCS#11. The CLI loads the module's `E_GetAuxFunctionList` symbol,
 reads the packed auxiliary function table, and calls:
 
 | Index | Function | CLI command |
 | ---: | --- | --- |
 | 1 | `EP_SetTokenLabel` | `token label` |
 | 2 | `EP_GetPinInfo` | `pin info` |
+| 5 | `EP_SetTokenTimeout` | `token timeout set` |
+| 6 | `EP_GetTokenTimeout` | `token timeout get` |
+| 7 | `EP_GetTokenState` | `token state` |
+| 9 | `EP_GetDevInfo` | `token devinfo` |
 
 The function-table layout is packed: a two-byte `CK_VERSION` followed by the
 function pointers. The CLI reads the unaligned pointers using the vendor header
@@ -1039,9 +1580,26 @@ retry fields followed by the platform-sized `CK_FLAGS pinflags`.
 
 These interfaces are vendor-specific and may vary by firmware or module build.
 They are not a replacement for the standard PKCS#11 calls used by the rest of
-the CLI. The CLI intentionally does **not** expose the other auxiliary functions
-such as low-level token initialization, APDU transactions, token timeouts, slot
-events, or PKCS#12 parsing.
+the CLI. On the tested firmware the auxiliary table is version 1.0 and exposes
+indices 0–9 and 14–19. The CLI intentionally does **not** expose the
+destructive or foot-gun entries: low-level private-object initialization
+(index 0), blanking the token (8), InterPass (10–13), raw APDU passthrough
+(14–16), wait-for-slot-event (3), or combo-certificate parsing (4).
+
+`EP_GetDevInfo` (9) is a stub on the tested firmware: it returns `CKR_OK` and
+leaves every `AUX_DEV_INFO` field untouched. The CLI detects that and reports
+`vendor_devinfo_unavailable`; the parser is retained for firmware builds that
+populate the structure.
+
+`EP_GetTokenState` (7) requires `bTimeout=true` (`false` returns `0x7`
+`vendor_arguments_bad`) and uses a two-step length query: a zero-length request
+reports the required length (8 on the tested firmware) with
+`CKR_BUFFER_TOO_SMALL` (`0x150`), then an 8-byte buffer returns the raw state.
+The buffer layout is undocumented, so `token state` prints `raw_hex` plus
+clearly labeled best-effort interpretations.
+
+`EP_SetTokenTimeout` (5) accepts writes without login on the tested firmware,
+but the CLI deliberately requires an authenticated user PIN plus `--yes`.
 
 If a vendor call fails, the error includes the raw return code in `details`. Do
 not retry a rejected PIN blindly; run `pin info` first. If the module lacks the
@@ -1073,12 +1631,18 @@ qrsign-cli/
 ├── src/
 │   ├── main.rs      CLI commands, clap definitions, output, PIN/module handling
 │   ├── error.rs     CLI error type and PKCS#11 error mapping
-│   ├── token.rs     PKCS#11 operations plus vendor IN/OUT helpers
+│   ├── token.rs     PKCS#11 operations, vendor aux helpers, catalog, data objects
 │   ├── cert.rs      X.509/PEM/base64/DER helpers
+│   ├── pubkey.rs    SubjectPublicKeyInfo/DER public-key encoding helpers
+│   ├── sigfmt.rs    P1363 <-> DER signature conversion helpers
+│   ├── tlv.rs       Minimal DER TLV helpers
 │   ├── x509.rs      Pure-Rust X.509 certificate/CSR construction
 │   └── usb.rs       Linux sysfs Feitian/Hypersecu detection
 ├── tests/
-│   └── aes_multipart.rs   Ignored hardware test: session-key AES round trip
+│   ├── common/mod.rs      Software/hardware harness helpers
+│   ├── hardware.rs        Live hardware suite (QRSIGN_HW_TESTS=1)
+│   ├── aes_multipart.rs   Ignored hardware test: session-key AES round trip
+│   └── *_spike.rs         Investigation spikes retained for re-runs
 └── vendor/
     ├── libcastle_v2.so.1.0.0              Bundled Linux PKCS#11 module
     ├── HYP2003-Linux-x86_64-FIPS140-3.zip FIPS build (same capability)
@@ -1150,7 +1714,26 @@ token using the vendor module. Verified operations included:
 - `pin info` with human and JSON output, including the vendor retry counters and
   raw `pin_flags`;
 - `token label` with `--role so`, including a real rename and a restore to the
-  original label, confirming that keys and certificates were not erased.
+  original label, confirming that keys and certificates were not erased;
+- `data put/get/delete`: a 1200-byte binary value (including NUL and `0xFF`)
+  round-tripped byte-exact, duplicate `(label, application)` rejection,
+  `--replace` updating value and `CKA_PRIVATE` in place while preserving
+  `CKA_ID`, anonymous reads of public data, private data requiring login,
+  `--out` raw writes, and `delete` dry-run/`--yes` safeguards with full
+  cleanup;
+- `token devinfo` returning the honest `vendor_devinfo_unavailable` error
+  against the stub `EP_GetDevInfo`;
+- `token timeout get/set` with no-pin reads, `confirmation_required` without
+  `--yes`, `pin_required` without a PIN, a live change via both `--seconds`
+  and `--milliseconds`, read-back verification, and restoration of the
+  original timeout;
+- `token state` reading the 8-byte buffer as raw hex with best-effort
+  interpretations and `bTimeout=true`;
+- object delete/relabel safety (`--dry-run`, `--yes`, ambiguous-match refusal,
+  pair opt-in), ECDSA P-256 signing/verification and OpenSSL interop, HMAC
+  SHA-1/256/384, SHA-256 digest, random bytes, and the three-state
+  `capabilities` report (13 live hardware tests, all restoring the token to
+  baseline).
 
 Temporary test objects were removed after the key-generation/import/signing
 checks. The token's PIN is intentionally not recorded in this repository.
@@ -1194,11 +1777,33 @@ recovery notes before trying again.
 error[vendor_extension_unsupported]: The loaded PKCS#11 module does not export E_GetAuxFunctionList.
 ```
 
-`pin info` and `token label` require the Feitian/HYP2003 vendor module. Check
-that `--module` points to `libcastle_v2.so.1.0.0`, not an OpenSC or other
-PKCS#11 module. Older module builds may lack these auxiliary functions; the
-standard token, certificate, key, signing, and PIN commands still work without
-them.
+`pin info`, `token label`, `token timeout`, `token state`, and `token devinfo`
+require the Feitian/HYP2003 vendor module. Check that `--module` points to
+`libcastle_v2.so.1.0.0`, not an OpenSC or other PKCS#11 module. Older module
+builds may lack these auxiliary functions; the standard token, certificate,
+key, data-object, signing, and PIN commands still work without them.
+
+### `vendor_devinfo_unavailable`
+
+On the tested HYP2003 firmware `EP_GetDevInfo` is a stub that returns `CKR_OK`
+without writing the `AUX_DEV_INFO` structure. `token devinfo` therefore fails
+with `vendor_devinfo_unavailable` rather than report zeros. This is a firmware
+limitation, not a module-loading or PIN error; `token timeout get`, `token
+state`, and `pin info` still return live values.
+
+### Data object errors
+
+- `data_object_not_found`: check `objects --class data`; if no PIN was supplied,
+  private data objects are invisible (the error hint mentions login).
+- `data_object_ambiguous`: several objects share the label; add
+  `--application <TEXT>` or select with `--id <HEX>`.
+- `data_object_exists` / `data_object_id_conflict`: the label+application or
+  explicit `CKA_ID` is already in use. Use `--replace` (preserving `CKA_ID`) or
+  choose another identity.
+- `insufficient_token_memory`: the conservative estimate exceeds reported free
+  public memory; delete unused objects or store a smaller value.
+- `confirmation_required` on `data delete`: review the exact object with
+  `--dry-run`, then rerun with `--yes`.
 
 ### Encryption payload rejected
 

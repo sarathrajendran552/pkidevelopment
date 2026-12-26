@@ -43,7 +43,8 @@ RSA keypair storage cost, object deletion, and private-key-only storage.
 9. [Troubleshooting](#9-troubleshooting)
 10. [Files and Artifacts](#10-files-and-artifacts)
 11. [Recommended Next Steps](#11-recommended-next-steps)
-12. [Glossary](#12-glossary)
+12. [qrsign-cli Hardware Findings (2026-12-25)](#12-qrsign-cli-hardware-findings-2026-12-25)
+13. [Glossary](#13-glossary)
 
 **Conventions used in commands:**
 
@@ -1486,16 +1487,261 @@ Certificate signature: valid, made by the on-token private key
 7. **For CBOR/metadata storage:** use `CKO_DATA` with `CKA_TOKEN=true` and
    default `CKA_PRIVATE=true`; account for 1 KiB allocation granularity. Do not
    put integrity-sensitive data in a public (`CKA_PRIVATE=false`) object.
-8. **Consider adding `CKO_DATA` list/read/write/delete support** to the CLI/app
-   (none existed during the 2026-12-24 tests), with safe defaults
-   (`CKA_TOKEN=true`, `CKA_PRIVATE=true`).
+8. **`CKO_DATA` list/read/write/delete support is now in `qrsign-cli`**
+   (`data put/get/delete` and `objects --class data`), with safe defaults
+   (`CKA_TOKEN=true`, `CKA_PRIVATE=true`), client-side `(label, application)`
+   uniqueness, memory prechecks, and delete dry-run/`--yes` safeguards. The
+   app can use the same patterns; see §12 for the live findings.
 9. **For credential keys whose public key is stored externally/in a
    certificate:** generate with public `CKA_TOKEN=false` and private
    `CKA_TOKEN=true`, and export the public key during the generation session.
 
 ---
 
-## 12. Glossary
+## 12. qrsign-cli Hardware Findings (2026-12-25/26)
+
+Live findings from the `qrsign-cli` feature-completion work (Phases 0–5)
+against the HYP2003 token. All results were verified with the hardware test
+harness (`QRSIGN_HW_TESTS=1 cargo test --offline --test hardware`), which
+captures inventory + free memory before each test, cleans up on failure, and
+verifies the token back to baseline afterwards.
+
+### ECDSA mechanisms
+
+- The module advertises `CKM_ECDSA_SHA256`, `CKM_ECDSA_SHA384`, and
+  `CKM_ECDSA_SHA512` via `C_GetMechanismList`, but `C_SignInit` with any of
+  them returns `CKR_GENERAL_ERROR` (0x5). Working ECDSA therefore hashes the
+  message locally (SHA-256/384/512) and calls the raw `CKM_ECDSA` with the
+  digest. The CLI exposes this as `sha256-ecdsa`, `sha384-ecdsa`, and
+  `sha512-ecdsa`; raw pre-hash signing is deliberately not exposed.
+- `C_Verify` with the raw `CKM_ECDSA` mechanism works with a locally computed
+  digest and is the verification path for all ECDSA mechanisms.
+- **Native signature format is P1363** (raw `r||s`, 64 bytes for P-256).
+  `C_Verify` rejects DER-encoded signatures with `CKR_SIGNATURE_LEN_RANGE`
+  (0x91) or `CKR_SIGNATURE_INVALID` (0xC0). The CLI converts between P1363 and
+  DER itself (`--signature-format` / `--format`).
+
+### Curve support
+
+- **Only P-256 works.** `CKM_EC_KEY_PAIR_GEN` for P-384/P-521 returns
+  `CKR_ARGUMENTS_BAD`; importing P-384/P-521 public keys succeeds but
+  `C_VerifyInit` then fails with `CKR_GENERAL_ERROR`.
+- The CLI pre-checks digest length against curve component width
+  (`hash_curve_mismatch`) so that, e.g., `sha384-ecdsa` over a P-256 key fails
+  with a clear diagnostic instead of the token's misleading
+  `CKR_DATA_LEN_RANGE` (whose generic message mentions RSA).
+
+### EC public-key import quirk
+
+- `C_CreateObject` for `CKO_PUBLIC_KEY` (EC) expects `CKA_EC_POINT` as the raw
+  `X||Y` point **without** the leading `0x04` uncompressed-point prefix; the
+  module prepends `0x04` itself and stores 65 bytes. Passing the standard
+  prefixed point fails. The token's own EC keys, by contrast, read back
+  `CKA_EC_POINT` as the full 65-byte `04||X||Y` value, and `CKA_EC_PARAMS` as
+  the 10-byte OID TLV (`06082a8648ce3d030107` for P-256).
+
+### RSA verification-failure code
+
+- A **failed** RSA PKCS#1 v1.5 verification (tampered message or random
+  full-length signature) returns `CKR_GENERAL_ERROR`, not the standard
+  `CKR_SIGNATURE_INVALID`. ECDSA verification failures correctly return
+  `CKR_SIGNATURE_INVALID`. Scripts must therefore treat both codes as
+  "signature rejected" for RSA-PKCS.
+- `CKM_SHA1_RSA_PKCS` signing fails at `C_SignInit` with `CKR_GENERAL_ERROR`
+  (also not advertised by `C_GetMechanismList`), confirming the earlier note
+  that SHA-1 RSA signing is unavailable on this firmware.
+
+### RSA-PSS and RSA-OAEP: advertised but unimplemented (2026-12-26)
+
+The module advertises `CKM_SHA256_RSA_PKCS_PSS`, `CKM_SHA384_RSA_PKCS_PSS`,
+`CKM_SHA512_RSA_PKCS_PSS`, and `CKM_RSA_PKCS_OAEP` via `C_GetMechanismList`,
+but live probing (spike `tests/pss_oaep_spike.rs`) shows it implements
+neither:
+
+- **PSS signing** — all five probed configurations (SHA-256 salt 32/0,
+  SHA-384 salt 48, SHA-512 salt 64, raw `CKM_RSA_PKCS_PSS` with SHA-256
+  salt 32) fail at `C_SignInit` with `CKR_GENERAL_ERROR` (0x5).
+- **PSS verification** — token-side `C_Verify` rejects valid PSS signatures
+  produced by OpenSSL (salt 32 and salt 0), with the public key imported via
+  `key import-public`, failing at `C_VerifyInit` with `CKR_GENERAL_ERROR`.
+- **OAEP encryption** — SHA-256/MGF1-SHA256, SHA-1/MGF1-SHA1, and
+  SHA-256 with a data-specified label all fail at `C_EncryptInit` with
+  `CKR_MECHANISM_INVALID` (0x65).
+- **OAEP decryption** — decrypting an OpenSSL-generated ciphertext fails at
+  `C_DecryptInit` with `CKR_MECHANISM_INVALID`.
+
+Consequence: neither PSS nor OAEP is exposed by the CLI; the
+`MECHANISM_CATALOG` entries are marked `fail` with these dated notes, and
+`sign`/`encrypt` cleanly reject the corresponding mechanism names. The spike
+test is retained as a re-investigation probe to re-run after any firmware
+change.
+
+OpenSSL 4.x caveat found while probing: `openssl pkeyutl -sign` (and
+`-verify`) does **not** hash its input — the RSA provider requires the input
+length to equal the digest size — so PSS signatures must be produced by
+pre-hashing (`openssl dgst -sha256 -binary -out digest.bin msg.bin`) and then
+signing the raw digest with `-pkeyopt digest:sha256`. The `openssl dgst`
+flow used for ECDSA/PKCS#1 v1.5 interop still hashes internally and is
+unaffected.
+
+### HMAC, digest, and random (2026-12-26)
+
+Phase 4 probes (spike `tests/hmac_digest_spike.rs`, then the hardware suite)
+show the enumeration mismatch runs in **both** directions: the firmware
+advertises mechanisms it does not implement (PSS/OAEP above) *and* implements
+mechanisms it does not advertise.
+
+- **HMAC signing works for all four hash variants**, including the three the
+  module does *not* advertise. `C_GetMechanismList` lists only `CKM_SHA_1_HMAC`
+  (23 advertised mechanisms total), but `CKM_SHA256_HMAC`, `CKM_SHA384_HMAC`,
+  and `CKM_SHA512_HMAC` all sign correctly on both `keygen`-generated and
+  imported (`CKA_VALUE`) `CKK_GENERIC_SECRET` keys. SHA-1/256/384 MACs match
+  `openssl dgst -<hash> -mac HMAC -macopt hexkey:<key> -binary` byte for byte;
+  the token's `C_Verify` also accepts an OpenSSL-produced MAC.
+- **`CKM_SHA512_HMAC` verification is broken.** The token signs SHA-512-HMAC
+  correctly (64-byte MAC, matches OpenSSL) but its own `C_Verify` then rejects
+  that MAC with `CKR_SIGNATURE_LEN_RANGE` (0x91). The CLI therefore does not
+  expose `sha512-hmac`; `parse_signing_mechanism` rejects the name with a
+  hint to use `sha256-hmac`. Exposed variants: `sha256-hmac` (primary),
+  `sha384-hmac`, and `sha1-hmac` (clearly-labeled fallback).
+- **`CKM_GENERIC_SECRET_KEY_GEN` works.** `keygen hmac` generates persistent
+  16–64-byte secret keys (`CKA_SENSITIVE(true)`, `CKA_SIGN/VERIFY(true)`);
+  sign/verify round trips verified live for 32- and 64-byte keys. HMAC
+  verify requires a logged-in session, so the CLI requires `--pin` for
+  `--key-id` HMAC verification and rejects `--pubkey` with `invalid_verify_key`.
+- **Token-side digest: only `CKM_SHA256` works.** `CKM_SHA384`/`CKM_SHA512`
+  are advertised but fail at `C_DigestInit` with `CKR_GENERAL_ERROR`
+  (0x5); the CLI rejects them locally with a firmware-bug hint. Additionally,
+  `C_DigestInit` **requires a user login** even though no key is involved — an
+  anonymous session gets `CKR_USER_NOT_LOGGED_IN` (0x101) — so the `digest`
+  command requires the PIN. SHA-256 output matches `openssl dgst -sha256`
+  for text and raw binary input.
+- **`C_GenerateRandom` works** (no login required), verified for 16/32/48/
+  1024-byte requests; the CLI caps requests at 1024 bytes.
+- **AES large payloads need no CLI-side chunking.** A ~1 MiB plaintext
+  round-trips byte-identical through a single `C_EncryptUpdate`/
+  `C_DecryptUpdate` pair (ciphertext = 16-byte IV prefix + PKCS#7-padded
+  body), so the multipart encrypt/decrypt path is fine as-is.
+
+### OpenSSL interop (verified)
+
+- Token-sign → OpenSSL-verify: export the P-256 public key as SPKI DER,
+  convert the token's P1363 signature to DER, and
+  `openssl dgst -sha256 -verify pub.der -keyform DER -signature sig.der`
+  reports "Verified OK".
+- OpenSSL-sign → token-verify: `openssl dgst -sha256 -sign key.pem` produces a
+  DER signature that `qrsign-cli verify --pubkey ... --signature-format der`
+  accepts after conversion.
+- HMAC interop (both directions): for a key with a known `CKA_VALUE`, the
+  token's SHA-1/SHA-256 MACs equal `openssl dgst -sha1/-sha256 -mac HMAC
+  -macopt hexkey:<key-hex> -binary` output, and `qrsign-cli verify` accepts an
+  OpenSSL-produced MAC (hardware test
+  `hmac_openssl_interop_known_value_key`).
+
+### Data objects and vendor auxiliary calls (2026-12-26)
+
+Phase 5 probes (spike `tests/vendor_data_spike.rs` plus disassembly of the
+vendor module, then the hardware suite) established the following.
+
+#### `CKO_DATA` behavior and CLI semantics (`data put/get/delete`)
+
+- Binary values round-trip byte-exact, including embedded NUL, `0xFF`, and
+  payloads larger than 1 KiB. In-place update works, `--replace` updates
+  `CKA_VALUE`, `CKA_LABEL`, `CKA_APPLICATION`, and `CKA_PRIVATE` on the same
+  object without changing `CKA_ID` (verified toggling a 1200-byte private
+  object to an 18-byte public object), and deletion is clean.
+- **The module does not enforce uniqueness.** It accepts duplicate
+  `(label, application)` objects and duplicate `CKA_ID` values. The CLI
+  therefore enforces uniqueness client-side: `data put` refuses an existing
+  `(label, application)` unless `--replace` is given (`data_object_exists`),
+  refuses an ambiguous replace (`data_object_ambiguous`), refuses an explicit
+  `--id` collision (`data_object_exists`), and refuses an explicit `--id` that
+  differs from the replace target (`data_object_id_conflict`). `data get` and
+  `data delete` refuse ambiguous selections (`data_object_ambiguous`) and
+  suggest narrowing with `--application` or `--id`.
+- **`CKA_PRIVATE=false` data is readable without login.** `data get` treats the
+  PIN as optional so public data objects can be read anonymously; private
+  objects are only visible after login, and a missing object without a PIN
+  returns `data_object_not_found` with a hint mentioning login.
+- **`CKA_VALUE_LEN` is not readable for `CKO_DATA` on this module.** Reading
+  it is rejected, so `objects --class data` reports `value_len: null` (with
+  `application` now included). The actual length is reported by `data get`.
+  The baseline `CKO_DATA` object `bouncer-storage-a` has application
+  `bouncer-manual-test` and no `CKA_ID`.
+- **Memory accounting is coarse.** Live measurement of four 1 KiB data objects
+  consumed 6144 bytes (1536 bytes each). The CLI estimates
+  `ceil(max(len, 1) / 1024) * 1024 + 512` bytes, emits a `memory_warning` for
+  values over 1 KiB, and performs a hard precheck against the token's
+  `free_public_memory` (`insufficient_token_memory`); `--replace` credits the
+  old object's estimate.
+- `CKA_APPLICATION` is optional on create (the CLI accepts 1–64 bytes and
+  trims whitespace) and is used as an additional selector for `get`/`delete`.
+
+#### `EP_GetDevInfo` (index 9) is a stub on this firmware
+
+- Calling `EP_GetDevInfo` with the caller-supplied `CK_VERSION 1.0` header
+  returns `CKR_OK`, but the `AUX_DEV_INFO` buffer (84 bytes packed) is left
+  completely untouched. Disassembly of the vendor module (around `0x3a886`)
+  shows the function only locks the slot and returns success without writing
+  any field.
+- The CLI therefore ships `token devinfo` as an **honest limitation**: it
+  detects the untouched buffer and fails with `vendor_devinfo_unavailable`
+  plus details, never reporting fabricated zero fields. The `AUX_DEV_INFO`
+  parser (version, product type, frequency, hardware version, ATR, date,
+  serial, total user space) remains implemented for firmware that populates
+  it.
+
+#### `EP_GetTokenTimeout` (6) / `EP_SetTokenTimeout` (5)
+
+- `EP_GetTokenTimeout(slot, *ms)` returns a `CK_ULONG` in milliseconds (the
+  test token reported `0`) and works without login.
+- `EP_SetTokenTimeout(slot, ms)` takes the timeout in milliseconds and, on this
+  firmware, **writes without login**. The CLI deliberately requires an
+  authenticated user session (PIN) plus explicit `--yes`; without `--yes` it
+  fails with `confirmation_required`, and an empty PIN fails with
+  `pin_required`. `token timeout set` accepts `--seconds` or `--milliseconds`
+  (mutually exclusive; `0` is valid) and reports previous/requested/actual
+  values and whether the value changed. Live-tested `0 -> 60000 -> 0` and back
+  through both unit paths.
+
+#### `EP_GetTokenState` (7)
+
+- `bTimeout` must be `true` (`1`); `false` is rejected with `0x7`
+  (`vendor_arguments_bad`).
+- The call uses a two-step query: a length-0 request returns the required
+  buffer length `8` and `CKR_BUFFER_TOO_SMALL` (`0x150`); a buffer of at least
+  8 bytes then returns `CKR_OK` and an 8-byte little-endian value (live:
+  `02 00 00 00 00 00 00 00` = `2`, from `Slot::IsTokenTimeout()` per
+  disassembly).
+- The buffer layout is not documented in the vendor headers. The CLI queries
+  the size (bounded to 4096 bytes), allocates exactly that length, and reports
+  `raw_hex`, `raw_len`, `ascii_preview`, `utf8_text` (only for printable
+  UTF-8), `little_endian_u64` (only for 8-byte buffers), and a `note` labeling
+  all interpretations as best-effort.
+
+#### Vendor auxiliary table
+
+- `E_GetAuxFunctionList` reports table version 1.0; indices 0–9 and 14–19 are
+  present. Exposed by the CLI: `1 EP_SetTokenLabel`, `2 EP_GetPinInfo`,
+  `5 EP_SetTokenTimeout`, `6 EP_GetTokenTimeout`, `7 EP_GetTokenState`, and
+  `9 EP_GetDevInfo`.
+- Deliberately unexposed (destructive/foot-gun): `0` init-private, `8` blank
+  token, `10–13` InterPass, `14–16` raw APDU passthrough, `3`
+  wait-for-slot-event, and `4` parse-combo-cert.
+
+### Baseline
+
+After all tests the token is back to its captured baseline:
+`freePublicMemory=30720` of 63488, 11 objects (5 certificates, 2 RSA-2048
+keypairs, 1 AES secret key, and 1 `CKO_DATA` object `bouncer-storage-a`
+left over from the 2026-12-24 storage tests); no probe or test objects
+remain. (`qrsign-cli objects` shows 9 without `--pin` and 11 with the PIN:
+the difference is the two RSA private keys, which are only listed after
+login; `--class` additionally filters the listing.)
+
+---
+
+## 13. Glossary
 
 | Term | Meaning |
 | --- | --- |

@@ -39,7 +39,8 @@ use x509_cert::{
 
 use crate::{
     error::AppError,
-    token::{TokenRsaPublicKey, TokenService},
+    tlv,
+    token::{Curve, TokenRsaPublicKey, TokenService},
 };
 
 static SERIAL_COUNTER: AtomicU64 = AtomicU64::new(0);
@@ -104,6 +105,63 @@ pub fn encode_spki(key: &PublicKey) -> Result<BuiltArtifact, AppError> {
         der: document.as_bytes().to_vec(),
         pem,
     })
+}
+
+/// Builds an EC public key SubjectPublicKeyInfo as a DER/PEM pair.
+///
+/// The workspace has no EC encoder dependency, so the SPKI is assembled by
+/// hand: `SEQUENCE { SEQUENCE { id-ecPublicKey, curve parameters }, BIT STRING }`
+/// with the BIT STRING carrying the uncompressed point (`0x04 || X || Y`)
+/// behind a zero unused-bits byte. Point-length validation is left to the
+/// caller, which knows the expected point size for the selected curve.
+pub fn ec_public_key(curve: &Curve, point: &[u8]) -> Result<BuiltArtifact, AppError> {
+    if point.is_empty() {
+        return Err(AppError::new(
+            "invalid_public_key",
+            "The EC public key has an empty public point.",
+        ));
+    }
+
+    // AlgorithmIdentifier: id-ecPublicKey (1.2.840.10045.2.1) + curve.
+    const EC_PUBLIC_KEY_OID: &[u8] = &[0x06, 0x07, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01];
+    let mut algorithm = Vec::with_capacity(EC_PUBLIC_KEY_OID.len() + curve.der.len() + 4);
+    algorithm.push(0x30);
+    tlv::write_length(&mut algorithm, EC_PUBLIC_KEY_OID.len() + curve.der.len());
+    algorithm.extend_from_slice(EC_PUBLIC_KEY_OID);
+    algorithm.extend_from_slice(curve.der);
+
+    // BIT STRING: unused-bits byte + uncompressed point.
+    let mut bit_string = Vec::with_capacity(point.len() + 4);
+    bit_string.push(0x03);
+    tlv::write_length(&mut bit_string, point.len() + 1);
+    bit_string.push(0x00);
+    bit_string.extend_from_slice(point);
+
+    // Outer SEQUENCE over the two elements above.
+    let mut der = Vec::with_capacity(algorithm.len() + bit_string.len() + 4);
+    der.push(0x30);
+    tlv::write_length(&mut der, algorithm.len() + bit_string.len());
+    der.extend_from_slice(&algorithm);
+    der.extend_from_slice(&bit_string);
+
+    // Wrap in a DER document, which re-validates the encoding, then render
+    // PEM so encoding mistakes fail here instead of in downstream consumers.
+    let document = der::Document::try_from(der.as_slice()).map_err(|error| {
+        AppError::new(
+            "public_key_export_failed",
+            format!("Could not parse the assembled EC public key: {error}"),
+        )
+    })?;
+    let pem = document
+        .to_pem("PUBLIC KEY", LineEnding::LF)
+        .map_err(|error| {
+            AppError::new(
+                "public_key_export_failed",
+                format!("Could not encode the EC public key as PEM: {error}"),
+            )
+        })?;
+
+    Ok(BuiltArtifact { der, pem })
 }
 
 /// Fail early on an empty or malformed subject name.
@@ -416,5 +474,65 @@ impl Signer<RsaSignature> for TokenSigner<'_> {
                 Err(signature::Error::new())
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Known-good P-256 SubjectPublicKeyInfo (OpenSSL `ecparam -genkey` shape),
+    /// shared with the hardware suite fixtures. The trailing 65 bytes are the
+    /// uncompressed public point.
+    const P256_SPKI_DER_HEX: &str = "\
+3059301306072a8648ce3d020106082a8648ce3d030107034200\
+04175ebc56e7c43decbe468a407305f02b3eb96ce33f378c5054d290662b1aea26\
+71ffc43721676648a8566dd10ccc6a040f57af977b577d700092a02a394e826f";
+
+    #[test]
+    fn ec_public_key_matches_known_spki_der() {
+        let expected = hex::decode(P256_SPKI_DER_HEX).expect("fixture DER");
+        let point = &expected[expected.len() - 65..];
+        let curve = crate::token::CURVES
+            .iter()
+            .find(|curve| curve.name == "P-256 (prime256v1)")
+            .copied()
+            .expect("P-256 curve entry");
+
+        let artifact = ec_public_key(&curve, point).expect("EC SPKI build");
+        assert_eq!(artifact.der, expected);
+        assert!(artifact.pem.starts_with("-----BEGIN PUBLIC KEY-----\n"));
+        assert!(artifact.pem.ends_with("-----END PUBLIC KEY-----\n"));
+    }
+
+    #[test]
+    fn ec_public_key_round_trips_through_parse_spki() {
+        let expected = hex::decode(P256_SPKI_DER_HEX).expect("fixture DER");
+        let point = &expected[expected.len() - 65..];
+        let curve = crate::token::CURVES
+            .iter()
+            .find(|curve| curve.name == "P-256 (prime256v1)")
+            .copied()
+            .expect("P-256 curve entry");
+
+        let artifact = ec_public_key(&curve, point).expect("EC SPKI build");
+        match crate::pubkey::parse_spki(&artifact.der).expect("re-parse SPKI") {
+            crate::pubkey::ImportedPublicKey::Ec(key) => {
+                assert_eq!(key.curve.name, curve.name);
+                assert_eq!(key.point, point);
+            }
+            other => panic!("expected an EC import, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn ec_public_key_rejects_empty_point() {
+        let curve = crate::token::CURVES
+            .iter()
+            .find(|curve| curve.name == "P-256 (prime256v1)")
+            .copied()
+            .expect("P-256 curve entry");
+        let error = ec_public_key(&curve, &[]).unwrap_err();
+        assert_eq!(error.code, "invalid_public_key");
     }
 }
