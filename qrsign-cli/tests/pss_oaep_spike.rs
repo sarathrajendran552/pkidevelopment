@@ -1,5 +1,5 @@
-//! Phase 3 spike: probe RSA-PSS and RSA-OAEP support on the HYP2003 token
-//! before wiring anything into the CLI ("test first" per FeatureCompletionPlan.md).
+//! Spike: probe RSA-PSS and RSA-OAEP support on the HYP2003 token before
+//! wiring anything into the CLI.
 //!
 //! The spike is a discovery tool: it records what works and what fails and
 //! never asserts on token mechanism results (only on its own OpenSSL sanity

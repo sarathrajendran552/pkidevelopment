@@ -1,5 +1,4 @@
-//! Phase 4 spike: HMAC, token-side digest, and random probes on the
-//! HYP2003 token ("spike first" per FeatureCompletionPlan.md items 4.2–4.4).
+//! Spike: HMAC, token-side digest, and random probes on the HYP2003 token.
 //!
 //! The spike is a discovery tool: it records what works and what fails and
 //! never asserts on token behaviour (only on its own OpenSSL sanity checks

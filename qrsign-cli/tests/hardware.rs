@@ -1954,8 +1954,7 @@ fn aes_large_file_roundtrip() {
 
     // ~1 MiB of deterministic data through a single multipart update. This is
     // the ergonomics check for large payloads: if the token rejects a large
-    // single update, the CLI needs client-side chunking (FeatureCompletionPlan
-    // item 4.5).
+    // single update, the CLI needs client-side chunking.
     const SIZE: usize = 1024 * 1024;
     let data: Vec<u8> = (0..SIZE)
         .map(|i| ((i as u64).wrapping_mul(2654435761) >> 13) as u8)
